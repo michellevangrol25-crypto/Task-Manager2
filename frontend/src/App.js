@@ -448,6 +448,7 @@ function App() {
   useEffect(() => {
     fetchTasks();
     fetchStats();
+    fetchRewards();
   }, []);
 
   // Get priority color
