@@ -78,6 +78,9 @@ class Task(TaskBase):
     updated_at: datetime = Field(default_factory=datetime.utcnow)
     calendar_event_id: Optional[str] = None
     last_synced: Optional[datetime] = None
+    parent_task_id: Optional[str] = None  # For recurring task instances
+    is_recurring_instance: bool = Field(default=False)
+    next_due_date: Optional[datetime] = None  # For the next occurrence
 
 class TaskCreate(TaskBase):
     pass
