@@ -460,12 +460,12 @@ function App() {
                       </SelectContent>
                     </Select>
 
-                    <Select value={filters.status} onValueChange={(value) => setFilters({...filters, status: value})}>
+                    <Select value={filters.status || ""} onValueChange={(value) => setFilters({...filters, status: value === "all" ? "" : value})}>
                       <SelectTrigger>
                         <SelectValue placeholder="All Statuses" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">All Statuses</SelectItem>
+                        <SelectItem value="all">All Statuses</SelectItem>
                         <SelectItem value="pending">Pending</SelectItem>
                         <SelectItem value="in_progress">In Progress</SelectItem>
                         <SelectItem value="completed">Completed</SelectItem>
