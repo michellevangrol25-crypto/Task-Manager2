@@ -780,6 +780,44 @@ function App() {
           </TabsList>
 
           <TabsContent value="tasks" className="space-y-6">
+            {/* Deadline Warnings */}
+            {showDeadlineWarnings && (deadlineStats.overdue > 0 || deadlineStats.due_today > 0 || deadlineStats.due_soon > 0) && (
+              <Card className="mb-6 border-l-4 border-l-red-500">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="font-semibold text-red-800 mb-2">⚠️ Deadline Alerts</h3>
+                      <div className="flex flex-wrap gap-4 text-sm">
+                        {deadlineStats.overdue > 0 && (
+                          <div className="flex items-center gap-1 text-red-700">
+                            <span className="font-medium">{deadlineStats.overdue}</span> overdue
+                          </div>
+                        )}
+                        {deadlineStats.due_today > 0 && (
+                          <div className="flex items-center gap-1 text-orange-700">
+                            <span className="font-medium">{deadlineStats.due_today}</span> due today
+                          </div>
+                        )}
+                        {deadlineStats.due_soon > 0 && (
+                          <div className="flex items-center gap-1 text-yellow-700">
+                            <span className="font-medium">{deadlineStats.due_soon}</span> due soon
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      onClick={() => setShowDeadlineWarnings(false)}
+                      className="text-gray-500 hover:text-gray-700"
+                    >
+                      ✕
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             {/* Stats Cards */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <Card>
