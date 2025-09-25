@@ -287,7 +287,8 @@ function App() {
 
       const taskData = {
         ...newTask,
-        due_date: newTask.due_date ? new Date(newTask.due_date).toISOString() : null
+        due_date: newTask.due_date ? new Date(newTask.due_date).toISOString() : null,
+        recurrence_end_date: newTask.recurrence_end_date ? new Date(newTask.recurrence_end_date).toISOString() : null
       };
 
       await axios.post(`${API}/tasks`, taskData);
