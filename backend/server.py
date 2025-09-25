@@ -351,10 +351,61 @@ async def get_category_stats():
         {"$group": {"_id": "$time_estimate", "count": {"$sum": 1}}}
     ]).to_list(10)
     
+    recurrence_stats = await db.tasks.aggregate([
+        {"$group": {"_id": "$recurrence", "count": {"$sum": 1}}}
+    ]).to_list(15)
+    
     return {
         "difficulty": {item["_id"]: item["count"] for item in difficulty_stats},
         "priority": {item["_id"]: item["count"] for item in priority_stats},
-        "time_estimate": {item["_id"]: item["count"] for item in time_stats}
+        "time_estimate": {item["_id"]: item["count"] for item in time_stats},
+        "recurrence": {item["_id"]: item["count"] for item in recurrence_stats}
+    }
+
+# Recurring tasks endpoints
+@api_router.get("/tasks/recurring", response_model=List[Task])
+async def get_recurring_tasks():
+    """Get all recurring tasks (parent tasks, not instances)"""
+    recurring_tasks = await db.tasks.find({
+        "recurrence": {"$ne": "none"},
+        "is_recurring_instance": {"$ne": True}
+    }).to_list(100)
+    
+    return [Task(**task) for task in recurring_tasks]
+
+@api_router.get("/tasks/recurring/{parent_id}/instances", response_model=List[Task])
+async def get_recurring_task_instances(parent_id: str):
+    """Get all instances of a recurring task"""
+    instances = await db.tasks.find({
+        "$or": [
+            {"parent_task_id": parent_id},
+            {"id": parent_id}
+        ]
+    }).sort("due_date", 1).to_list(100)
+    
+    return [Task(**task) for task in instances]
+
+@api_router.post("/tasks/recurring/{task_id}/generate-next")
+async def manually_generate_next_recurring_task(task_id: str):
+    """Manually generate the next instance of a recurring task"""
+    task = await db.tasks.find_one({"id": task_id})
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    
+    task_obj = Task(**task)
+    next_task = await create_next_recurring_task(task_obj)
+    
+    if not next_task:
+        raise HTTPException(status_code=400, detail="Cannot generate next task (no recurrence or past end date)")
+    
+    result = await db.tasks.insert_one(next_task.dict())
+    if not result.inserted_id:
+        raise HTTPException(status_code=500, detail="Failed to create next task")
+    
+    return {
+        "message": "Next recurring task created successfully",
+        "next_task": next_task,
+        "next_due_date": next_task.due_date.isoformat() if next_task.due_date else None
     }
 
 # Google Calendar integration
