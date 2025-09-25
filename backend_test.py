@@ -121,8 +121,8 @@ class TaskManagementAPITester:
         # Test empty title
         invalid_task = {"title": "", "description": "Empty title test"}
         success, _ = self.run_test("Create Task - Empty Title (Should Fail)", "POST", "tasks", 422, data=invalid_task)
-        # For validation errors, we expect failure, so invert the success
-        return not success
+        # The API correctly returns 422 for validation errors, so success is expected
+        return success
 
     def test_get_all_tasks(self):
         """Test getting all tasks"""
