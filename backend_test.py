@@ -232,14 +232,18 @@ class TaskManagementAPITester:
         # Test calendar status
         success1, _ = self.run_test("Get Calendar Status", "GET", "calendar/status", 200)
         
-        # Test calendar configuration (should work even without valid credentials)
+        # Test calendar setup (correct endpoint)
         config_data = {
-            "client_id": "test_client_id",
-            "client_secret": "test_client_secret"
+            "client_id": "test_client_id_123456789",
+            "client_secret": "test_client_secret_987654321",
+            "redirect_uri": "https://organizeplus-10.preview.emergentagent.com/api/auth/callback"
         }
-        success2, _ = self.run_test("Configure Calendar", "POST", "calendar/configure", 200, data=config_data)
+        success2, _ = self.run_test("Setup Calendar", "POST", "calendar/setup", 200, data=config_data)
         
-        return success1 and success2
+        # Test calendar sync
+        success3, _ = self.run_test("Calendar Sync", "POST", "calendar/sync", 200)
+        
+        return success1 and success2 and success3
 
     def test_error_handling(self):
         """Test error handling for invalid requests"""
