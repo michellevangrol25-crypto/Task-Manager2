@@ -394,6 +394,28 @@ function App() {
     }
   };
 
+  // Get recurrence label
+  const getRecurrenceLabel = (recurrence) => {
+    const labels = {
+      "none": "No recurrence",
+      "daily": "Every day",
+      "every_two_days": "Every 2 days",
+      "weekly": "Every week",
+      "every_two_weeks": "Every 2 weeks",
+      "monthly": "Every month",
+      "every_three_months": "Every 3 months",
+      "every_six_months": "Every 6 months",
+      "yearly": "Every year"
+    };
+    return labels[recurrence] || "Unknown";
+  };
+
+  // Get recurrence color
+  const getRecurrenceColor = (recurrence) => {
+    if (recurrence === "none") return "bg-gray-100 text-gray-600 border-gray-200";
+    return "bg-purple-100 text-purple-800 border-purple-200";
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
       <Toaster />
