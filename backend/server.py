@@ -111,6 +111,33 @@ class CalendarSync(BaseModel):
     access_token: Optional[str] = None
     refresh_token: Optional[str] = None
 
+# Piggy Bank and Rewards models
+class Reward(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str = Field(..., min_length=1, max_length=255)
+    description: Optional[str] = Field(None, max_length=500)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+class RewardCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=255)
+    description: Optional[str] = Field(None, max_length=500)
+
+class PiggyBank(BaseModel):
+    id: str = Field(default="main_piggy_bank")
+    total_points: int = Field(default=0)
+    current_milestone_points: int = Field(default=0)  # Points towards next reward (0-14)
+    points_per_milestone: int = Field(default=15)
+    total_rewards_earned: int = Field(default=0)
+    last_updated: datetime = Field(default_factory=datetime.utcnow)
+
+class RewardHistory(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    reward_id: str
+    reward_name: str
+    reward_description: Optional[str] = None
+    points_milestone: int  # Which 15-point milestone this was for
+    earned_at: datetime = Field(default_factory=datetime.utcnow)
+
 # Recurring task helper functions
 def calculate_next_due_date(current_date: datetime, recurrence: RecurrenceType) -> Optional[datetime]:
     """Calculate the next due date based on recurrence type"""
