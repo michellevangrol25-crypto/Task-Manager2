@@ -287,14 +287,16 @@ function App() {
   // Fetch statistics
   const fetchStats = async () => {
     try {
-      const [statsResponse, categoryResponse, piggyBankResponse] = await Promise.all([
+      const [statsResponse, categoryResponse, piggyBankResponse, deadlineResponse] = await Promise.all([
         axios.get(`${API}/tasks/stats/summary`),
         axios.get(`${API}/tasks/stats/categories`),
-        axios.get(`${API}/piggybank/status`)
+        axios.get(`${API}/piggybank/status`),
+        axios.get(`${API}/tasks/deadlines/summary`)
       ]);
       setStats(statsResponse.data);
       setCategoryStats(categoryResponse.data);
       setPiggyBank(piggyBankResponse.data);
+      setDeadlineStats(deadlineResponse.data);
     } catch (error) {
       console.error("Error fetching stats:", error);
     }
