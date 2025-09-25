@@ -919,6 +919,182 @@ function App() {
             </div>
           </TabsContent>
 
+          <TabsContent value="piggybank" className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Piggy Bank Status */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <span className="text-2xl">🐷</span>
+                    Piggy Bank Status
+                  </CardTitle>
+                  <CardDescription>
+                    Your points and reward progress
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="bg-blue-50 rounded-lg p-4">
+                      <div className="text-2xl font-bold text-blue-600">{piggyBank.total_points}</div>
+                      <div className="text-sm text-blue-700">Total Points</div>
+                    </div>
+                    <div className="bg-purple-50 rounded-lg p-4">
+                      <div className="text-2xl font-bold text-purple-600">{piggyBank.total_rewards_earned}</div>
+                      <div className="text-sm text-purple-700">Rewards Earned</div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between items-center mb-2">
+                      <span className="text-sm font-medium">Progress to Next Reward</span>
+                      <span className="text-sm text-gray-600">{piggyBank.current_milestone_points}/{piggyBank.points_per_milestone}</span>
+                    </div>
+                    <div className="w-full bg-gray-200 rounded-full h-3">
+                      <div 
+                        className="bg-gradient-to-r from-pink-400 to-purple-500 h-3 rounded-full transition-all duration-500"
+                        style={{ width: `${piggyBank.progress_percentage}%` }}
+                      ></div>
+                    </div>
+                    <div className="text-xs text-gray-500 mt-1">
+                      {piggyBank.points_to_next_reward} points until next reward!
+                    </div>
+                  </div>
+
+                  <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
+                    <div className="text-sm">
+                      <div className="font-medium text-yellow-800">Point System:</div>
+                      <div className="text-yellow-700 mt-1">
+                        Easy tasks: 1 point • Medium tasks: 2 points • Hard tasks: 3 points
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Rewards Management */}
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="flex items-center gap-2">
+                        <span className="text-xl">🎁</span>
+                        My Rewards
+                      </CardTitle>
+                      <CardDescription>
+                        Manage your custom reward collection
+                      </CardDescription>
+                    </div>
+                    <Dialog open={isRewardDialogOpen} onOpenChange={setIsRewardDialogOpen}>
+                      <DialogTrigger asChild>
+                        <Button size="sm">
+                          <Plus className="h-4 w-4 mr-2" />
+                          Add Reward
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent className="sm:max-w-md">
+                        <DialogHeader>
+                          <DialogTitle>Add New Reward</DialogTitle>
+                          <DialogDescription>
+                            Create a custom reward for completing milestones
+                          </DialogDescription>
+                        </DialogHeader>
+                        <div className="space-y-4">
+                          <div>
+                            <Label htmlFor="reward-name">Reward Name *</Label>
+                            <Input
+                              id="reward-name"
+                              placeholder="e.g., Buy a coffee, Watch a movie..."
+                              value={newReward.name}
+                              onChange={(e) => setNewReward({...newReward, name: e.target.value})}
+                            />
+                          </div>
+                          
+                          <div>
+                            <Label htmlFor="reward-description">Description (Optional)</Label>
+                            <Textarea
+                              id="reward-description"
+                              placeholder="Add more details about this reward..."
+                              value={newReward.description}
+                              onChange={(e) => setNewReward({...newReward, description: e.target.value})}
+                            />
+                          </div>
+
+                          <div className="flex justify-end gap-2">
+                            <Button variant="outline" onClick={() => setIsRewardDialogOpen(false)}>
+                              Cancel
+                            </Button>
+                            <Button onClick={createReward}>
+                              Add Reward
+                            </Button>
+                          </div>
+                        </div>
+                      </DialogContent>
+                    </Dialog>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3 max-h-64 overflow-y-auto">
+                    {rewards.length === 0 ? (
+                      <div className="text-center py-6 text-gray-500">
+                        <span className="text-2xl mb-2 block">🎁</span>
+                        No rewards added yet. Create some exciting rewards for yourself!
+                      </div>
+                    ) : (
+                      rewards.map((reward) => (
+                        <div key={reward.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                          <div className="flex-1">
+                            <div className="font-medium">{reward.name}</div>
+                            {reward.description && (
+                              <div className="text-sm text-gray-600">{reward.description}</div>
+                            )}
+                          </div>
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            onClick={() => deleteReward(reward.id)}
+                            className="text-red-600 hover:text-red-700"
+                          >
+                            Delete
+                          </Button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Recent Rewards History */}
+              {rewardHistory.length > 0 && (
+                <Card className="lg:col-span-2">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <span className="text-xl">🏆</span>
+                      Recent Rewards Earned
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-3">
+                      {rewardHistory.slice(0, 5).map((history, index) => (
+                        <div key={history.id} className="flex items-center gap-4 p-3 bg-gradient-to-r from-purple-50 to-pink-50 rounded-lg">
+                          <div className="text-2xl">🎉</div>
+                          <div className="flex-1">
+                            <div className="font-medium">{history.reward_name}</div>
+                            {history.reward_description && (
+                              <div className="text-sm text-gray-600">{history.reward_description}</div>
+                            )}
+                            <div className="text-xs text-gray-500 mt-1">
+                              Milestone #{history.points_milestone} • {new Date(history.earned_at).toLocaleDateString()}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+          </TabsContent>
+
           <TabsContent value="analytics" className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
               {/* Difficulty Breakdown */}
