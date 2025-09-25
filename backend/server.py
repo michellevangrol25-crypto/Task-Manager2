@@ -824,6 +824,91 @@ async def simulate_task_completion(difficulty: str = "middle"):
         raise HTTPException(status_code=400, detail="Invalid difficulty level")
 
 # Enhanced stats endpoint to include points
+@api_router.get("/tasks/deadlines/overdue", response_model=List[Task])
+async def get_overdue_tasks():
+    """Get all overdue tasks"""
+    tasks = await db.tasks.find({
+        "due_date": {"$ne": None},
+        "status": {"$in": ["pending", "in_progress"]}
+    }).to_list(100)
+    
+    overdue_tasks = []
+    for task in tasks:
+        task_obj = Task(**task)
+        if calculate_deadline_status(task_obj.due_date) == DeadlineStatus.OVERDUE:
+            overdue_tasks.append(task_obj)
+    
+    return overdue_tasks
+
+@api_router.get("/tasks/deadlines/due-today", response_model=List[Task])
+async def get_due_today_tasks():
+    """Get tasks due today"""
+    tasks = await db.tasks.find({
+        "due_date": {"$ne": None},
+        "status": {"$in": ["pending", "in_progress"]}
+    }).to_list(100)
+    
+    due_today_tasks = []
+    for task in tasks:
+        task_obj = Task(**task)
+        if calculate_deadline_status(task_obj.due_date) == DeadlineStatus.DUE_TODAY:
+            due_today_tasks.append(task_obj)
+    
+    return due_today_tasks
+
+@api_router.get("/tasks/deadlines/due-soon", response_model=List[Task])
+async def get_due_soon_tasks():
+    """Get tasks due within 48 hours"""
+    tasks = await db.tasks.find({
+        "due_date": {"$ne": None},
+        "status": {"$in": ["pending", "in_progress"]}
+    }).to_list(100)
+    
+    due_soon_tasks = []
+    for task in tasks:
+        task_obj = Task(**task)
+        deadline_status = calculate_deadline_status(task_obj.due_date)
+        if deadline_status in [DeadlineStatus.DUE_TODAY, DeadlineStatus.DUE_SOON]:
+            due_soon_tasks.append(task_obj)
+    
+    return due_soon_tasks
+
+@api_router.get("/tasks/deadlines/summary")
+async def get_deadline_summary():
+    """Get summary of tasks by deadline status"""
+    tasks = await db.tasks.find({
+        "status": {"$in": ["pending", "in_progress"]}
+    }).to_list(1000)
+    
+    summary = {
+        "overdue": 0,
+        "due_today": 0,
+        "due_soon": 0,
+        "safe": 0,
+        "no_deadline": 0,
+        "total_with_deadlines": 0
+    }
+    
+    for task in tasks:
+        task_obj = Task(**task)
+        status = calculate_deadline_status(task_obj.due_date)
+        
+        if status == DeadlineStatus.OVERDUE:
+            summary["overdue"] += 1
+        elif status == DeadlineStatus.DUE_TODAY:
+            summary["due_today"] += 1
+        elif status == DeadlineStatus.DUE_SOON:
+            summary["due_soon"] += 1
+        elif status == DeadlineStatus.SAFE:
+            summary["safe"] += 1
+        else:
+            summary["no_deadline"] += 1
+        
+        if task_obj.due_date:
+            summary["total_with_deadlines"] += 1
+    
+    return summary
+
 @api_router.get("/stats/complete")
 async def get_complete_stats():
     """Get comprehensive statistics including piggy bank"""
