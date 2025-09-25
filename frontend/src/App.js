@@ -522,6 +522,61 @@ function App() {
     return "bg-purple-100 text-purple-800 border-purple-200";
   };
 
+  // Deadline helper functions
+  const getDeadlineStatus = (dueDate) => {
+    if (!dueDate) return "no_deadline";
+    
+    const now = new Date();
+    const deadline = new Date(dueDate);
+    const timeDiff = deadline.getTime() - now.getTime();
+    
+    if (timeDiff < 0) return "overdue";
+    if (timeDiff < 86400000) return "due_today"; // 24 hours in ms
+    if (timeDiff < 172800000) return "due_soon"; // 48 hours in ms
+    return "safe";
+  };
+
+  const getDeadlineColor = (dueDate) => {
+    const status = getDeadlineStatus(dueDate);
+    switch (status) {
+      case "overdue": return "bg-red-100 text-red-800 border-red-200";
+      case "due_today": return "bg-orange-100 text-orange-800 border-orange-200";
+      case "due_soon": return "bg-yellow-100 text-yellow-800 border-yellow-200";
+      case "safe": return "bg-blue-100 text-blue-800 border-blue-200";
+      default: return "bg-gray-100 text-gray-600 border-gray-200";
+    }
+  };
+
+  const getDeadlineIcon = (dueDate) => {
+    const status = getDeadlineStatus(dueDate);
+    switch (status) {
+      case "overdue": return "⚠️";
+      case "due_today": return "🔔";
+      case "due_soon": return "⏰";
+      case "safe": return "📅";
+      default: return "";
+    }
+  };
+
+  const formatTimeRemaining = (dueDate) => {
+    if (!dueDate) return "No deadline";
+    
+    const now = new Date();
+    const deadline = new Date(dueDate);
+    const timeDiff = deadline.getTime() - now.getTime();
+    
+    if (timeDiff < 0) {
+      const overdue = Math.abs(timeDiff);
+      if (overdue < 3600000) return `Overdue by ${Math.floor(overdue / 60000)} minutes`;
+      if (overdue < 86400000) return `Overdue by ${Math.floor(overdue / 3600000)} hours`;
+      return `Overdue by ${Math.floor(overdue / 86400000)} days`;
+    } else {
+      if (timeDiff < 3600000) return `${Math.floor(timeDiff / 60000)} minutes remaining`;
+      if (timeDiff < 86400000) return `${Math.floor(timeDiff / 3600000)} hours remaining`;
+      return `${Math.floor(timeDiff / 86400000)} days remaining`;
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
       <Toaster />
