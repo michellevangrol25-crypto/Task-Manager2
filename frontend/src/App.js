@@ -280,7 +280,7 @@ function App() {
                         <Label htmlFor="priority">Priority</Label>
                         <Select value={newTask.priority} onValueChange={(value) => setNewTask({...newTask, priority: value})}>
                           <SelectTrigger data-testid="priority-select">
-                            <SelectValue />
+                            <SelectValue placeholder="Select priority" />
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="A">A (High)</SelectItem>
