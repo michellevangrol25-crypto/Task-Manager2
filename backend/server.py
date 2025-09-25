@@ -95,6 +95,8 @@ class TaskUpdate(BaseModel):
     due_date: Optional[datetime] = None
     location: Optional[str] = Field(None, max_length=500)
     tags: Optional[str] = Field(None, max_length=500)
+    recurrence: Optional[RecurrenceType] = None
+    recurrence_end_date: Optional[datetime] = None
 
 class GoogleAuthConfig(BaseModel):
     client_id: str
