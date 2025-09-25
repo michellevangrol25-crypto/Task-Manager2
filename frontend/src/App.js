@@ -266,7 +266,7 @@ function App() {
                         <Label htmlFor="difficulty">Difficulty</Label>
                         <Select value={newTask.difficulty} onValueChange={(value) => setNewTask({...newTask, difficulty: value})}>
                           <SelectTrigger data-testid="difficulty-select">
-                            <SelectValue />
+                            <SelectValue placeholder="Select difficulty" />
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="easy">Easy</SelectItem>
