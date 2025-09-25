@@ -145,6 +145,66 @@ class RewardHistory(BaseModel):
     points_milestone: int  # Which 15-point milestone this was for
     earned_at: datetime = Field(default_factory=datetime.utcnow)
 
+# Deadline helper functions
+def calculate_deadline_status(due_date: Optional[datetime]) -> DeadlineStatus:
+    """Calculate deadline status based on due date"""
+    if not due_date:
+        return DeadlineStatus.NO_DEADLINE
+    
+    now = datetime.utcnow()
+    time_diff = due_date - now
+    
+    if time_diff.total_seconds() < 0:  # Past deadline
+        return DeadlineStatus.OVERDUE
+    elif time_diff.total_seconds() < 86400:  # Less than 24 hours (due today)
+        return DeadlineStatus.DUE_TODAY
+    elif time_diff.total_seconds() < 172800:  # Less than 48 hours (due soon)
+        return DeadlineStatus.DUE_SOON
+    else:
+        return DeadlineStatus.SAFE
+
+def get_deadline_priority_score(due_date: Optional[datetime]) -> int:
+    """Get numerical priority score for sorting by deadline urgency"""
+    if not due_date:
+        return 1000  # Low priority for tasks without deadlines
+    
+    status = calculate_deadline_status(due_date)
+    priority_map = {
+        DeadlineStatus.OVERDUE: 1,
+        DeadlineStatus.DUE_TODAY: 2,
+        DeadlineStatus.DUE_SOON: 3,
+        DeadlineStatus.SAFE: 4,
+        DeadlineStatus.NO_DEADLINE: 5
+    }
+    return priority_map.get(status, 5)
+
+def format_time_remaining(due_date: Optional[datetime]) -> str:
+    """Format time remaining until deadline"""
+    if not due_date:
+        return "No deadline"
+    
+    now = datetime.utcnow()
+    time_diff = due_date - now
+    
+    if time_diff.total_seconds() < 0:
+        # Overdue
+        overdue_time = abs(time_diff.total_seconds())
+        if overdue_time < 3600:  # Less than 1 hour
+            return f"Overdue by {int(overdue_time / 60)} minutes"
+        elif overdue_time < 86400:  # Less than 1 day
+            return f"Overdue by {int(overdue_time / 3600)} hours"
+        else:
+            return f"Overdue by {int(overdue_time / 86400)} days"
+    else:
+        # Future deadline
+        remaining_time = time_diff.total_seconds()
+        if remaining_time < 3600:  # Less than 1 hour
+            return f"{int(remaining_time / 60)} minutes remaining"
+        elif remaining_time < 86400:  # Less than 1 day
+            return f"{int(remaining_time / 3600)} hours remaining"
+        else:
+            return f"{int(remaining_time / 86400)} days remaining"
+
 # Points and rewards helper functions
 def calculate_task_points(difficulty: DifficultyLevel) -> int:
     """Calculate points awarded based on task difficulty"""
