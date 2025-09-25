@@ -111,6 +111,72 @@ class CalendarSync(BaseModel):
     access_token: Optional[str] = None
     refresh_token: Optional[str] = None
 
+# Recurring task helper functions
+def calculate_next_due_date(current_date: datetime, recurrence: RecurrenceType) -> Optional[datetime]:
+    """Calculate the next due date based on recurrence type"""
+    if recurrence == RecurrenceType.NONE:
+        return None
+    
+    recurrence_map = {
+        RecurrenceType.DAILY: lambda d: d + timedelta(days=1),
+        RecurrenceType.EVERY_TWO_DAYS: lambda d: d + timedelta(days=2),
+        RecurrenceType.WEEKLY: lambda d: d + timedelta(weeks=1),
+        RecurrenceType.EVERY_TWO_WEEKS: lambda d: d + timedelta(weeks=2),
+        RecurrenceType.MONTHLY: lambda d: d + timedelta(days=30),  # Approximate
+        RecurrenceType.EVERY_THREE_MONTHS: lambda d: d + timedelta(days=90),  # Approximate
+        RecurrenceType.EVERY_SIX_MONTHS: lambda d: d + timedelta(days=180),  # Approximate
+        RecurrenceType.YEARLY: lambda d: d + timedelta(days=365)  # Approximate
+    }
+    
+    calculator = recurrence_map.get(recurrence)
+    return calculator(current_date) if calculator else None
+
+def get_recurrence_label(recurrence: RecurrenceType) -> str:
+    """Get human-readable label for recurrence type"""
+    labels = {
+        RecurrenceType.NONE: "No recurrence",
+        RecurrenceType.DAILY: "Every day",
+        RecurrenceType.EVERY_TWO_DAYS: "Every 2 days",
+        RecurrenceType.WEEKLY: "Every week",
+        RecurrenceType.EVERY_TWO_WEEKS: "Every 2 weeks",
+        RecurrenceType.MONTHLY: "Every month",
+        RecurrenceType.EVERY_THREE_MONTHS: "Every 3 months",
+        RecurrenceType.EVERY_SIX_MONTHS: "Every 6 months",
+        RecurrenceType.YEARLY: "Every year"
+    }
+    return labels.get(recurrence, "Unknown")
+
+async def create_next_recurring_task(original_task: Task) -> Optional[Task]:
+    """Create the next instance of a recurring task"""
+    if original_task.recurrence == RecurrenceType.NONE or not original_task.due_date:
+        return None
+    
+    next_due = calculate_next_due_date(original_task.due_date, original_task.recurrence)
+    if not next_due:
+        return None
+    
+    # Check if we're past the recurrence end date
+    if original_task.recurrence_end_date and next_due > original_task.recurrence_end_date:
+        return None
+    
+    # Create new task instance
+    next_task_data = original_task.dict()
+    next_task_data.update({
+        'id': str(uuid.uuid4()),
+        'due_date': next_due,
+        'status': TaskStatus.PENDING,
+        'created_at': datetime.utcnow(),
+        'updated_at': datetime.utcnow(),
+        'calendar_event_id': None,
+        'last_synced': None,
+        'parent_task_id': original_task.parent_task_id or original_task.id,
+        'is_recurring_instance': True,
+        'next_due_date': calculate_next_due_date(next_due, original_task.recurrence)
+    })
+    
+    next_task = Task(**next_task_data)
+    return next_task
+
 # Task API endpoints
 @api_router.post("/tasks", response_model=Task)
 async def create_task(task_data: TaskCreate):
