@@ -752,6 +752,11 @@ function App() {
                             <Badge variant="outline">
                               {task.status.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}
                             </Badge>
+                            {task.recurrence && task.recurrence !== "none" && (
+                              <Badge className={getRecurrenceColor(task.recurrence)}>
+                                🔄 {getRecurrenceLabel(task.recurrence)}
+                              </Badge>
+                            )}
                           </div>
 
                           {task.tags && (
