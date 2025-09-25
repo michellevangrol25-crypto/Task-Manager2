@@ -373,6 +373,13 @@ async def update_task(task_id: str, task_update: TaskUpdate):
     update_data = task_update.dict(exclude_unset=True)
     update_data["updated_at"] = datetime.utcnow()
     
+    # Award points if task is being completed
+    points_result = None
+    if (task_update.status == TaskStatus.COMPLETED and 
+        existing_task_obj.status != TaskStatus.COMPLETED):
+        
+        points_result = await award_points_for_task(existing_task_obj.difficulty)
+    
     # If task is being marked as completed and it's recurring, create next instance
     if (task_update.status == TaskStatus.COMPLETED and 
         existing_task_obj.recurrence != RecurrenceType.NONE and
