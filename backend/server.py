@@ -389,7 +389,9 @@ async def get_tasks(
     priority: Optional[Priority] = None,
     time_estimate: Optional[TimeEstimate] = None,
     status: Optional[TaskStatus] = None,
-    search: Optional[str] = None
+    search: Optional[str] = None,
+    deadline_status: Optional[DeadlineStatus] = None,
+    sort_by_deadline: bool = False
 ):
     """Get tasks with optional filtering"""
     # Build filter query
