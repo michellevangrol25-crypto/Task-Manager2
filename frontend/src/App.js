@@ -424,12 +424,12 @@ function App() {
                   </div>
 
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <Select value={filters.difficulty} onValueChange={(value) => setFilters({...filters, difficulty: value})}>
+                    <Select value={filters.difficulty || ""} onValueChange={(value) => setFilters({...filters, difficulty: value === "all" ? "" : value})}>
                       <SelectTrigger>
                         <SelectValue placeholder="All Difficulties" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">All Difficulties</SelectItem>
+                        <SelectItem value="all">All Difficulties</SelectItem>
                         <SelectItem value="easy">Easy</SelectItem>
                         <SelectItem value="middle">Middle</SelectItem>
                         <SelectItem value="hard">Hard</SelectItem>
