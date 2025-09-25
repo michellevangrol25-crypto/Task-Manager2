@@ -138,6 +138,98 @@ class RewardHistory(BaseModel):
     points_milestone: int  # Which 15-point milestone this was for
     earned_at: datetime = Field(default_factory=datetime.utcnow)
 
+# Points and rewards helper functions
+def calculate_task_points(difficulty: DifficultyLevel) -> int:
+    """Calculate points awarded based on task difficulty"""
+    points_map = {
+        DifficultyLevel.EASY: 1,
+        DifficultyLevel.MIDDLE: 2,
+        DifficultyLevel.HARD: 3
+    }
+    return points_map.get(difficulty, 1)
+
+async def get_or_create_piggy_bank() -> PiggyBank:
+    """Get existing piggy bank or create new one"""
+    existing = await db.piggy_bank.find_one({"id": "main_piggy_bank"})
+    if existing:
+        return PiggyBank(**existing)
+    
+    # Create new piggy bank
+    new_bank = PiggyBank()
+    await db.piggy_bank.insert_one(new_bank.dict())
+    return new_bank
+
+async def award_points_for_task(difficulty: DifficultyLevel) -> dict:
+    """Award points for completing a task and check for rewards"""
+    points = calculate_task_points(difficulty)
+    bank = await get_or_create_piggy_bank()
+    
+    # Update points
+    old_milestone_points = bank.current_milestone_points
+    bank.total_points += points
+    bank.current_milestone_points += points
+    bank.last_updated = datetime.utcnow()
+    
+    result = {
+        "points_awarded": points,
+        "total_points": bank.total_points,
+        "current_milestone_points": bank.current_milestone_points,
+        "reward_earned": False,
+        "reward": None
+    }
+    
+    # Check if milestone reached (15 points)
+    if bank.current_milestone_points >= bank.points_per_milestone:
+        # Get available rewards
+        rewards = await db.rewards.find().to_list(100)
+        
+        if rewards:
+            # Select random reward
+            import random
+            selected_reward = random.choice(rewards)
+            
+            # Create reward history entry
+            reward_history = RewardHistory(
+                reward_id=selected_reward["id"],
+                reward_name=selected_reward["name"],
+                reward_description=selected_reward.get("description"),
+                points_milestone=bank.total_rewards_earned + 1
+            )
+            
+            await db.reward_history.insert_one(reward_history.dict())
+            
+            # Update bank
+            bank.current_milestone_points -= bank.points_per_milestone
+            bank.total_rewards_earned += 1
+            
+            result.update({
+                "reward_earned": True,
+                "reward": {
+                    "name": selected_reward["name"],
+                    "description": selected_reward.get("description"),
+                    "milestone": bank.total_rewards_earned
+                },
+                "current_milestone_points": bank.current_milestone_points
+            })
+        else:
+            # No rewards configured, just reset milestone
+            bank.current_milestone_points -= bank.points_per_milestone
+            result.update({
+                "reward_earned": True,
+                "reward": {
+                    "name": "Milestone Reached!",
+                    "description": "You've earned 15 points! Add some custom rewards to get surprise awards.",
+                    "milestone": bank.total_rewards_earned + 1
+                },
+                "current_milestone_points": bank.current_milestone_points
+            })
+            bank.total_rewards_earned += 1
+    
+    # Save updated bank
+    await db.piggy_bank.replace_one({"id": "main_piggy_bank"}, bank.dict(), upsert=True)
+    
+    return result
+
 # Recurring task helper functions
 def calculate_next_due_date(current_date: datetime, recurrence: RecurrenceType) -> Optional[datetime]:
     """Calculate the next due date based on recurrence type"""
