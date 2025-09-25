@@ -962,9 +962,14 @@ function App() {
                           )}
 
                           {task.due_date && (
-                            <p className="text-sm text-gray-500">
-                              Due: {new Date(task.due_date).toLocaleDateString()}
-                            </p>
+                            <div className="flex items-center gap-2 mt-2">
+                              <Badge className={getDeadlineColor(task.due_date)}>
+                                {getDeadlineIcon(task.due_date)} {formatTimeRemaining(task.due_date)}
+                              </Badge>
+                              <span className="text-sm text-gray-500">
+                                Due: {new Date(task.due_date).toLocaleDateString()} at {new Date(task.due_date).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                              </span>
+                            </div>
                           )}
                         </div>
 
