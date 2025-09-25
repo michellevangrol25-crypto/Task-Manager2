@@ -525,6 +525,24 @@ function App() {
               <p className="text-gray-600">Manage your ideas and tasks with smart categorization</p>
             </div>
             <div className="flex items-center gap-4">
+              {/* Piggy Bank Progress Bar */}
+              <div className="flex items-center gap-3 bg-white rounded-lg px-4 py-2 shadow-sm border">
+                <div className="text-2xl">🐷</div>
+                <div className="flex flex-col">
+                  <div className="text-xs text-gray-500">Progress to Reward</div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-24 bg-gray-200 rounded-full h-2">
+                      <div 
+                        className="bg-gradient-to-r from-pink-400 to-purple-500 h-2 rounded-full transition-all duration-300"
+                        style={{ width: `${piggyBank.progress_percentage}%` }}
+                      ></div>
+                    </div>
+                    <span className="text-xs font-medium text-gray-700">
+                      {piggyBank.current_milestone_points}/{piggyBank.points_per_milestone}
+                    </span>
+                  </div>
+                </div>
+              </div>
               <CalendarSetupDialog />
               <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
                 <DialogTrigger asChild>
