@@ -184,6 +184,10 @@ async def create_task(task_data: TaskCreate):
     task_dict = task_data.dict()
     task = Task(**task_dict)
     
+    # Calculate next due date for recurring tasks
+    if task.recurrence != RecurrenceType.NONE and task.due_date:
+        task.next_due_date = calculate_next_due_date(task.due_date, task.recurrence)
+    
     # Insert into database
     result = await db.tasks.insert_one(task.dict())
     if not result.inserted_id:
