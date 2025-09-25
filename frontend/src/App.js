@@ -892,7 +892,7 @@ function App() {
                     </Button>
                   </div>
 
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
                     <Select value={filters.difficulty || ""} onValueChange={(value) => setFilters({...filters, difficulty: value === "all" ? "" : value})}>
                       <SelectTrigger>
                         <SelectValue placeholder="All Difficulties" />
@@ -939,6 +939,20 @@ function App() {
                         <SelectItem value="in_progress">In Progress</SelectItem>
                         <SelectItem value="completed">Completed</SelectItem>
                         <SelectItem value="cancelled">Cancelled</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    <Select value={filters.deadline_status || ""} onValueChange={(value) => setFilters({...filters, deadline_status: value === "all" ? "" : value})}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="All Deadlines" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Deadlines</SelectItem>
+                        <SelectItem value="overdue">⚠️ Overdue</SelectItem>
+                        <SelectItem value="due_today">🔔 Due Today</SelectItem>
+                        <SelectItem value="due_soon">⏰ Due Soon</SelectItem>
+                        <SelectItem value="safe">📅 Safe</SelectItem>
+                        <SelectItem value="no_deadline">No Deadline</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
