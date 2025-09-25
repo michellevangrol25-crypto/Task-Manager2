@@ -1,52 +1,621 @@
-import { useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import "./App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
 import axios from "axios";
+import { Button } from "./components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./components/ui/card";
+import { Input } from "./components/ui/input";
+import { Label } from "./components/ui/label";
+import { Textarea } from "./components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./components/ui/select";
+import { Badge } from "./components/ui/badge";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "./components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/ui/tabs";
+import { Calendar, Plus, Filter, Search, BarChart3, CheckCircle, Clock, AlertCircle } from "lucide-react";
+import { toast } from "sonner";
+import { Toaster } from "./components/ui/sonner";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-const Home = () => {
-  const helloWorldApi = async () => {
+function App() {
+  const [tasks, setTasks] = useState([]);
+  const [filteredTasks, setFilteredTasks] = useState([]);
+  const [stats, setStats] = useState({
+    total_tasks: 0,
+    completed_tasks: 0,
+    pending_tasks: 0,
+    in_progress_tasks: 0
+  });
+  const [categoryStats, setCategoryStats] = useState({
+    difficulty: {},
+    priority: {},
+    time_estimate: {}
+  });
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filters, setFilters] = useState({
+    difficulty: "",
+    priority: "",
+    time_estimate: "",
+    status: ""
+  });
+  
+  // Form state for creating new tasks
+  const [newTask, setNewTask] = useState({
+    title: "",
+    description: "",
+    difficulty: "middle",
+    priority: "B",
+    time_estimate: "medium_time",
+    status: "pending",
+    due_date: "",
+    location: "",
+    tags: ""
+  });
+
+  // Fetch tasks from API
+  const fetchTasks = async () => {
     try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
+      const response = await axios.get(`${API}/tasks`, {
+        params: {
+          search: searchQuery || undefined,
+          difficulty: filters.difficulty || undefined,
+          priority: filters.priority || undefined,
+          time_estimate: filters.time_estimate || undefined,
+          status: filters.status || undefined,
+          limit: 100
+        }
+      });
+      setTasks(response.data);
+      setFilteredTasks(response.data);
+    } catch (error) {
+      console.error("Error fetching tasks:", error);
+      toast.error("Failed to load tasks");
     }
   };
 
+  // Fetch statistics
+  const fetchStats = async () => {
+    try {
+      const [statsResponse, categoryResponse] = await Promise.all([
+        axios.get(`${API}/tasks/stats/summary`),
+        axios.get(`${API}/tasks/stats/categories`)
+      ]);
+      setStats(statsResponse.data);
+      setCategoryStats(categoryResponse.data);
+    } catch (error) {
+      console.error("Error fetching stats:", error);
+    }
+  };
+
+  // Create new task
+  const createTask = async () => {
+    try {
+      if (!newTask.title.trim()) {
+        toast.error("Task title is required");
+        return;
+      }
+
+      const taskData = {
+        ...newTask,
+        due_date: newTask.due_date ? new Date(newTask.due_date).toISOString() : null
+      };
+
+      await axios.post(`${API}/tasks`, taskData);
+      
+      toast.success("Task created successfully");
+      setIsCreateDialogOpen(false);
+      setNewTask({
+        title: "",
+        description: "",
+        difficulty: "middle",
+        priority: "B",
+        time_estimate: "medium_time",
+        status: "pending",
+        due_date: "",
+        location: "",
+        tags: ""
+      });
+      
+      await fetchTasks();
+      await fetchStats();
+    } catch (error) {
+      console.error("Error creating task:", error);
+      toast.error("Failed to create task");
+    }
+  };
+
+  // Update task status
+  const updateTaskStatus = async (taskId, newStatus) => {
+    try {
+      await axios.put(`${API}/tasks/${taskId}`, { status: newStatus });
+      toast.success("Task updated successfully");
+      await fetchTasks();
+      await fetchStats();
+    } catch (error) {
+      console.error("Error updating task:", error);
+      toast.error("Failed to update task");
+    }
+  };
+
+  // Delete task
+  const deleteTask = async (taskId) => {
+    try {
+      await axios.delete(`${API}/tasks/${taskId}`);
+      toast.success("Task deleted successfully");
+      await fetchTasks();
+      await fetchStats();
+    } catch (error) {
+      console.error("Error deleting task:", error);
+      toast.error("Failed to delete task");
+    }
+  };
+
+  // Apply filters and search
   useEffect(() => {
-    helloWorldApi();
+    fetchTasks();
+  }, [searchQuery, filters]);
+
+  // Initial load
+  useEffect(() => {
+    fetchTasks();
+    fetchStats();
   }, []);
 
-  return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
-  );
-};
+  // Get priority color
+  const getPriorityColor = (priority) => {
+    switch (priority) {
+      case "A": return "bg-red-100 text-red-800 border-red-200";
+      case "B": return "bg-yellow-100 text-yellow-800 border-yellow-200";
+      case "C": return "bg-green-100 text-green-800 border-green-200";
+      default: return "bg-gray-100 text-gray-800 border-gray-200";
+    }
+  };
 
-function App() {
+  // Get difficulty color
+  const getDifficultyColor = (difficulty) => {
+    switch (difficulty) {
+      case "hard": return "bg-red-100 text-red-800 border-red-200";
+      case "middle": return "bg-yellow-100 text-yellow-800 border-yellow-200";
+      case "easy": return "bg-green-100 text-green-800 border-green-200";
+      default: return "bg-gray-100 text-gray-800 border-gray-200";
+    }
+  };
+
+  // Get time estimate color
+  const getTimeColor = (timeEstimate) => {
+    switch (timeEstimate) {
+      case "long_time": return "bg-red-100 text-red-800 border-red-200";
+      case "medium_time": return "bg-yellow-100 text-yellow-800 border-yellow-200";
+      case "short_time": return "bg-green-100 text-green-800 border-green-200";
+      default: return "bg-gray-100 text-gray-800 border-gray-200";
+    }
+  };
+
+  // Get status icon
+  const getStatusIcon = (status) => {
+    switch (status) {
+      case "completed": return <CheckCircle className="h-4 w-4 text-green-600" />;
+      case "in_progress": return <Clock className="h-4 w-4 text-blue-600" />;
+      case "pending": return <AlertCircle className="h-4 w-4 text-gray-600" />;
+      default: return <AlertCircle className="h-4 w-4 text-gray-600" />;
+    }
+  };
+
   return (
-    <div className="App">
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
+      <Toaster />
+      
+      <div className="container mx-auto px-4 py-8 max-w-7xl">
+        {/* Header */}
+        <div className="mb-8">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-4xl font-bold text-gray-900 mb-2">Task Organizer</h1>
+              <p className="text-gray-600">Manage your ideas and tasks with smart categorization</p>
+            </div>
+            <div className="flex items-center gap-4">
+              <Button 
+                variant="outline" 
+                size="sm"
+                className="flex items-center gap-2"
+                onClick={() => {/* TODO: Google Calendar setup */}}
+              >
+                <Calendar className="h-4 w-4" />
+                Connect Calendar
+              </Button>
+              <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button className="flex items-center gap-2">
+                    <Plus className="h-4 w-4" />
+                    New Task
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-md">
+                  <DialogHeader>
+                    <DialogTitle>Create New Task</DialogTitle>
+                    <DialogDescription>
+                      Add a new task with smart categorization
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4">
+                    <div>
+                      <Label htmlFor="title">Title *</Label>
+                      <Input
+                        data-testid="task-title-input"
+                        id="title"
+                        placeholder="Enter task title..."
+                        value={newTask.title}
+                        onChange={(e) => setNewTask({...newTask, title: e.target.value})}
+                      />
+                    </div>
+                    
+                    <div>
+                      <Label htmlFor="description">Description</Label>
+                      <Textarea
+                        data-testid="task-description-input"
+                        id="description"
+                        placeholder="Enter task description..."
+                        value={newTask.description}
+                        onChange={(e) => setNewTask({...newTask, description: e.target.value})}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-4">
+                      <div>
+                        <Label htmlFor="difficulty">Difficulty</Label>
+                        <Select value={newTask.difficulty} onValueChange={(value) => setNewTask({...newTask, difficulty: value})}>
+                          <SelectTrigger data-testid="difficulty-select">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="easy">Easy</SelectItem>
+                            <SelectItem value="middle">Middle</SelectItem>
+                            <SelectItem value="hard">Hard</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div>
+                        <Label htmlFor="priority">Priority</Label>
+                        <Select value={newTask.priority} onValueChange={(value) => setNewTask({...newTask, priority: value})}>
+                          <SelectTrigger data-testid="priority-select">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="A">A (High)</SelectItem>
+                            <SelectItem value="B">B (Medium)</SelectItem>
+                            <SelectItem value="C">C (Low)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div>
+                        <Label htmlFor="time_estimate">Time</Label>
+                        <Select value={newTask.time_estimate} onValueChange={(value) => setNewTask({...newTask, time_estimate: value})}>
+                          <SelectTrigger data-testid="time-select">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="short_time">Short</SelectItem>
+                            <SelectItem value="medium_time">Medium</SelectItem>
+                            <SelectItem value="long_time">Long</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <Label htmlFor="due_date">Due Date</Label>
+                      <Input
+                        data-testid="due-date-input"
+                        id="due_date"
+                        type="datetime-local"
+                        value={newTask.due_date}
+                        onChange={(e) => setNewTask({...newTask, due_date: e.target.value})}
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="tags">Tags (comma-separated)</Label>
+                      <Input
+                        data-testid="tags-input"
+                        id="tags"
+                        placeholder="work, urgent, meeting..."
+                        value={newTask.tags}
+                        onChange={(e) => setNewTask({...newTask, tags: e.target.value})}
+                      />
+                    </div>
+
+                    <div className="flex justify-end gap-2">
+                      <Button variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
+                        Cancel
+                      </Button>
+                      <Button data-testid="create-task-btn" onClick={createTask}>
+                        Create Task
+                      </Button>
+                    </div>
+                  </div>
+                </DialogContent>
+              </Dialog>
+            </div>
+          </div>
+        </div>
+
+        <Tabs defaultValue="tasks" className="w-full">
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="tasks">Tasks</TabsTrigger>
+            <TabsTrigger value="analytics">Analytics</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="tasks" className="space-y-6">
+            {/* Stats Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <Card>
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-gray-600">Total Tasks</p>
+                      <p className="text-2xl font-bold">{stats.total_tasks}</p>
+                    </div>
+                    <BarChart3 className="h-8 w-8 text-blue-600" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-gray-600">Completed</p>
+                      <p className="text-2xl font-bold text-green-600">{stats.completed_tasks}</p>
+                    </div>
+                    <CheckCircle className="h-8 w-8 text-green-600" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-gray-600">In Progress</p>
+                      <p className="text-2xl font-bold text-blue-600">{stats.in_progress_tasks}</p>
+                    </div>
+                    <Clock className="h-8 w-8 text-blue-600" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-gray-600">Pending</p>
+                      <p className="text-2xl font-bold text-gray-600">{stats.pending_tasks}</p>
+                    </div>
+                    <AlertCircle className="h-8 w-8 text-gray-600" />
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Search and Filters */}
+            <Card>
+              <CardContent className="p-4">
+                <div className="flex flex-col gap-4">
+                  <div className="flex items-center gap-4">
+                    <div className="flex-1">
+                      <div className="relative">
+                        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                        <Input
+                          data-testid="search-input"
+                          placeholder="Search tasks..."
+                          className="pl-10"
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <Button variant="outline" size="sm">
+                      <Filter className="h-4 w-4 mr-2" />
+                      Filters
+                    </Button>
+                  </div>
+
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <Select value={filters.difficulty} onValueChange={(value) => setFilters({...filters, difficulty: value})}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="All Difficulties" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="">All Difficulties</SelectItem>
+                        <SelectItem value="easy">Easy</SelectItem>
+                        <SelectItem value="middle">Middle</SelectItem>
+                        <SelectItem value="hard">Hard</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    <Select value={filters.priority} onValueChange={(value) => setFilters({...filters, priority: value})}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="All Priorities" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="">All Priorities</SelectItem>
+                        <SelectItem value="A">A (High)</SelectItem>
+                        <SelectItem value="B">B (Medium)</SelectItem>
+                        <SelectItem value="C">C (Low)</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    <Select value={filters.time_estimate} onValueChange={(value) => setFilters({...filters, time_estimate: value})}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="All Time Estimates" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="">All Time Estimates</SelectItem>
+                        <SelectItem value="short_time">Short</SelectItem>
+                        <SelectItem value="medium_time">Medium</SelectItem>
+                        <SelectItem value="long_time">Long</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    <Select value={filters.status} onValueChange={(value) => setFilters({...filters, status: value})}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="All Statuses" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="">All Statuses</SelectItem>
+                        <SelectItem value="pending">Pending</SelectItem>
+                        <SelectItem value="in_progress">In Progress</SelectItem>
+                        <SelectItem value="completed">Completed</SelectItem>
+                        <SelectItem value="cancelled">Cancelled</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Tasks List */}
+            <div className="grid gap-4">
+              {filteredTasks.length === 0 ? (
+                <Card>
+                  <CardContent className="p-8 text-center">
+                    <p className="text-gray-500">No tasks found. Create your first task!</p>
+                  </CardContent>
+                </Card>
+              ) : (
+                filteredTasks.map((task) => (
+                  <Card key={task.id} data-testid={`task-card-${task.id}`} className="hover:shadow-md transition-shadow">
+                    <CardContent className="p-4">
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-2">
+                            {getStatusIcon(task.status)}
+                            <h3 className="font-semibold text-lg">{task.title}</h3>
+                          </div>
+                          
+                          {task.description && (
+                            <p className="text-gray-600 mb-3">{task.description}</p>
+                          )}
+                          
+                          <div className="flex flex-wrap items-center gap-2 mb-3">
+                            <Badge className={getPriorityColor(task.priority)}>
+                              Priority {task.priority}
+                            </Badge>
+                            <Badge className={getDifficultyColor(task.difficulty)}>
+                              {task.difficulty.charAt(0).toUpperCase() + task.difficulty.slice(1)}
+                            </Badge>
+                            <Badge className={getTimeColor(task.time_estimate)}>
+                              {task.time_estimate.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                            </Badge>
+                            <Badge variant="outline">
+                              {task.status.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                            </Badge>
+                          </div>
+
+                          {task.tags && (
+                            <div className="flex flex-wrap gap-1 mb-2">
+                              {task.tags.split(',').map((tag, index) => (
+                                <Badge key={index} variant="secondary" className="text-xs">
+                                  {tag.trim()}
+                                </Badge>
+                              ))}
+                            </div>
+                          )}
+
+                          {task.due_date && (
+                            <p className="text-sm text-gray-500">
+                              Due: {new Date(task.due_date).toLocaleDateString()}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2 ml-4">
+                          {task.status !== "completed" && (
+                            <Button 
+                              size="sm" 
+                              variant="outline"
+                              onClick={() => updateTaskStatus(task.id, task.status === "pending" ? "in_progress" : "completed")}
+                              data-testid={`update-status-btn-${task.id}`}
+                            >
+                              {task.status === "pending" ? "Start" : "Complete"}
+                            </Button>
+                          )}
+                          <Button 
+                            size="sm" 
+                            variant="destructive"
+                            onClick={() => deleteTask(task.id)}
+                            data-testid={`delete-task-btn-${task.id}`}
+                          >
+                            Delete
+                          </Button>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))
+              )}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="analytics" className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {/* Difficulty Breakdown */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Difficulty Breakdown</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    {Object.entries(categoryStats.difficulty).map(([difficulty, count]) => (
+                      <div key={difficulty} className="flex justify-between items-center">
+                        <span className="capitalize">{difficulty}</span>
+                        <Badge className={getDifficultyColor(difficulty)}>{count}</Badge>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Priority Breakdown */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Priority Breakdown</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    {Object.entries(categoryStats.priority).map(([priority, count]) => (
+                      <div key={priority} className="flex justify-between items-center">
+                        <span>Priority {priority}</span>
+                        <Badge className={getPriorityColor(priority)}>{count}</Badge>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Time Estimate Breakdown */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Time Estimate Breakdown</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    {Object.entries(categoryStats.time_estimate).map(([timeEstimate, count]) => (
+                      <div key={timeEstimate} className="flex justify-between items-center">
+                        <span className="capitalize">{timeEstimate.replace('_', ' ')}</span>
+                        <Badge className={getTimeColor(timeEstimate)}>{count}</Badge>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+        </Tabs>
+      </div>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, BackgroundTasks
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -6,10 +6,10 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field
-from typing import List
+from typing import List, Optional
 import uuid
 from datetime import datetime
-
+from enum import Enum
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -20,37 +20,274 @@ client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
 # Create the main app without a prefix
-app = FastAPI()
+app = FastAPI(title="Task & Calendar Organizer", version="1.0.0")
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# Define Enums for categories
+class DifficultyLevel(str, Enum):
+    EASY = "easy"
+    MIDDLE = "middle"
+    HARD = "hard"
+
+class Priority(str, Enum):
+    A = "A"
+    B = "B"
+    C = "C"
+
+class TimeEstimate(str, Enum):
+    SHORT = "short_time"
+    MEDIUM = "medium_time"
+    LONG = "long_time"
+
+class TaskStatus(str, Enum):
+    PENDING = "pending"
+    IN_PROGRESS = "in_progress"
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"
 
 # Define Models
-class StatusCheck(BaseModel):
+class TaskBase(BaseModel):
+    title: str = Field(..., min_length=1, max_length=255)
+    description: Optional[str] = Field(None, max_length=2000)
+    difficulty: DifficultyLevel = Field(default=DifficultyLevel.MIDDLE)
+    priority: Priority = Field(default=Priority.B)
+    time_estimate: TimeEstimate = Field(default=TimeEstimate.MEDIUM)
+    status: TaskStatus = Field(default=TaskStatus.PENDING)
+    due_date: Optional[datetime] = None
+    location: Optional[str] = Field(None, max_length=500)
+    tags: Optional[str] = Field(None, max_length=500)  # comma-separated tags
+
+class Task(TaskBase):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    calendar_event_id: Optional[str] = None
+    last_synced: Optional[datetime] = None
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class TaskCreate(TaskBase):
+    pass
 
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
+class TaskUpdate(BaseModel):
+    title: Optional[str] = Field(None, min_length=1, max_length=255)
+    description: Optional[str] = Field(None, max_length=2000)
+    difficulty: Optional[DifficultyLevel] = None
+    priority: Optional[Priority] = None
+    time_estimate: Optional[TimeEstimate] = None
+    status: Optional[TaskStatus] = None
+    due_date: Optional[datetime] = None
+    location: Optional[str] = Field(None, max_length=500)
+    tags: Optional[str] = Field(None, max_length=500)
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.dict()
-    status_obj = StatusCheck(**status_dict)
-    _ = await db.status_checks.insert_one(status_obj.dict())
-    return status_obj
+class GoogleAuthConfig(BaseModel):
+    client_id: str
+    client_secret: str
+    redirect_uri: str = "http://localhost:8001/api/auth/callback"
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    status_checks = await db.status_checks.find().to_list(1000)
-    return [StatusCheck(**status_check) for status_check in status_checks]
+# Google Calendar integration models
+class CalendarSync(BaseModel):
+    enabled: bool = False
+    client_id: Optional[str] = None
+    client_secret: Optional[str] = None
+    access_token: Optional[str] = None
+    refresh_token: Optional[str] = None
+
+# Task API endpoints
+@api_router.post("/tasks", response_model=Task)
+async def create_task(task_data: TaskCreate):
+    """Create a new task"""
+    task_dict = task_data.dict()
+    task = Task(**task_dict)
+    
+    # Insert into database
+    result = await db.tasks.insert_one(task.dict())
+    if not result.inserted_id:
+        raise HTTPException(status_code=500, detail="Failed to create task")
+    
+    return task
+
+@api_router.get("/tasks", response_model=List[Task])
+async def get_tasks(
+    skip: int = 0,
+    limit: int = 100,
+    difficulty: Optional[DifficultyLevel] = None,
+    priority: Optional[Priority] = None,
+    time_estimate: Optional[TimeEstimate] = None,
+    status: Optional[TaskStatus] = None,
+    search: Optional[str] = None
+):
+    """Get tasks with optional filtering"""
+    # Build filter query
+    filter_query = {}
+    
+    if difficulty:
+        filter_query["difficulty"] = difficulty
+    if priority:
+        filter_query["priority"] = priority
+    if time_estimate:
+        filter_query["time_estimate"] = time_estimate
+    if status:
+        filter_query["status"] = status
+    
+    # Add search functionality
+    if search:
+        filter_query["$or"] = [
+            {"title": {"$regex": search, "$options": "i"}},
+            {"description": {"$regex": search, "$options": "i"}},
+            {"tags": {"$regex": search, "$options": "i"}}
+        ]
+    
+    # Execute query
+    tasks = await db.tasks.find(filter_query).skip(skip).limit(limit).sort("created_at", -1).to_list(limit)
+    
+    return [Task(**task) for task in tasks]
+
+@api_router.get("/tasks/{task_id}", response_model=Task)
+async def get_task(task_id: str):
+    """Get a specific task"""
+    task = await db.tasks.find_one({"id": task_id})
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    
+    return Task(**task)
+
+@api_router.put("/tasks/{task_id}", response_model=Task)
+async def update_task(task_id: str, task_update: TaskUpdate):
+    """Update a task"""
+    # Get existing task
+    existing_task = await db.tasks.find_one({"id": task_id})
+    if not existing_task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    
+    # Update only provided fields
+    update_data = task_update.dict(exclude_unset=True)
+    update_data["updated_at"] = datetime.utcnow()
+    
+    # Update in database
+    result = await db.tasks.update_one(
+        {"id": task_id},
+        {"$set": update_data}
+    )
+    
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Task not found")
+    
+    # Return updated task
+    updated_task = await db.tasks.find_one({"id": task_id})
+    return Task(**updated_task)
+
+@api_router.delete("/tasks/{task_id}")
+async def delete_task(task_id: str):
+    """Delete a task"""
+    result = await db.tasks.delete_one({"id": task_id})
+    
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Task not found")
+    
+    return {"message": "Task deleted successfully"}
+
+# Stats endpoint for dashboard
+@api_router.get("/tasks/stats/summary")
+async def get_task_stats():
+    """Get task statistics for dashboard"""
+    pipeline = [
+        {
+            "$group": {
+                "_id": None,
+                "total_tasks": {"$sum": 1},
+                "completed_tasks": {
+                    "$sum": {"$cond": [{"$eq": ["$status", "completed"]}, 1, 0]}
+                },
+                "pending_tasks": {
+                    "$sum": {"$cond": [{"$eq": ["$status", "pending"]}, 1, 0]}
+                },
+                "in_progress_tasks": {
+                    "$sum": {"$cond": [{"$eq": ["$status", "in_progress"]}, 1, 0]}
+                }
+            }
+        }
+    ]
+    
+    result = await db.tasks.aggregate(pipeline).to_list(1)
+    stats = result[0] if result else {
+        "total_tasks": 0,
+        "completed_tasks": 0,
+        "pending_tasks": 0,
+        "in_progress_tasks": 0
+    }
+    
+    # Remove the _id field
+    if "_id" in stats:
+        del stats["_id"]
+    
+    return stats
+
+# Category breakdown endpoint
+@api_router.get("/tasks/stats/categories")
+async def get_category_stats():
+    """Get breakdown by categories"""
+    difficulty_stats = await db.tasks.aggregate([
+        {"$group": {"_id": "$difficulty", "count": {"$sum": 1}}}
+    ]).to_list(10)
+    
+    priority_stats = await db.tasks.aggregate([
+        {"$group": {"_id": "$priority", "count": {"$sum": 1}}}
+    ]).to_list(10)
+    
+    time_stats = await db.tasks.aggregate([
+        {"$group": {"_id": "$time_estimate", "count": {"$sum": 1}}}
+    ]).to_list(10)
+    
+    return {
+        "difficulty": {item["_id"]: item["count"] for item in difficulty_stats},
+        "priority": {item["_id"]: item["count"] for item in priority_stats},
+        "time_estimate": {item["_id"]: item["count"] for item in time_stats}
+    }
+
+# Google Calendar configuration endpoints
+@api_router.post("/calendar/configure")
+async def configure_calendar(config: GoogleAuthConfig):
+    """Configure Google Calendar integration"""
+    # Store configuration (in production, encrypt sensitive data)
+    calendar_config = CalendarSync(
+        enabled=True,
+        client_id=config.client_id,
+        client_secret=config.client_secret
+    )
+    
+    # Save to database
+    await db.calendar_config.replace_one(
+        {},
+        calendar_config.dict(),
+        upsert=True
+    )
+    
+    return {"message": "Calendar configuration saved", "auth_url": f"https://accounts.google.com/o/oauth2/auth"}
+
+@api_router.get("/calendar/status")
+async def get_calendar_status():
+    """Get Google Calendar integration status"""
+    config = await db.calendar_config.find_one({})
+    
+    if not config:
+        return {"enabled": False, "configured": False}
+    
+    return {
+        "enabled": config.get("enabled", False),
+        "configured": bool(config.get("client_id") and config.get("client_secret")),
+        "authenticated": bool(config.get("access_token"))
+    }
+
+# Health check
+@api_router.get("/health")
+async def health_check():
+    """Health check endpoint"""
+    return {
+        "status": "healthy",
+        "timestamp": datetime.utcnow(),
+        "service": "Task & Calendar Organizer API"
+    }
 
 # Include the router in the main app
 app.include_router(api_router)
