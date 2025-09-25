@@ -448,12 +448,12 @@ function App() {
                       </SelectContent>
                     </Select>
 
-                    <Select value={filters.time_estimate} onValueChange={(value) => setFilters({...filters, time_estimate: value})}>
+                    <Select value={filters.time_estimate || ""} onValueChange={(value) => setFilters({...filters, time_estimate: value === "all" ? "" : value})}>
                       <SelectTrigger>
                         <SelectValue placeholder="All Time Estimates" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">All Time Estimates</SelectItem>
+                        <SelectItem value="all">All Time Estimates</SelectItem>
                         <SelectItem value="short_time">Short</SelectItem>
                         <SelectItem value="medium_time">Medium</SelectItem>
                         <SelectItem value="long_time">Long</SelectItem>
