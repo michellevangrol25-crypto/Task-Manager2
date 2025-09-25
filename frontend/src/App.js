@@ -1313,6 +1313,50 @@ function App() {
                 </CardContent>
               </Card>
             </div>
+
+            {/* Deadline Analysis */}
+            <Card className="mt-6">
+              <CardHeader>
+                <CardTitle>📅 Deadline Analysis</CardTitle>
+                <CardDescription>
+                  Overview of task deadlines and urgency levels
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                  <div className="bg-red-50 rounded-lg p-4 text-center">
+                    <div className="text-2xl font-bold text-red-600">{deadlineStats.overdue}</div>
+                    <div className="text-sm text-red-700">Overdue</div>
+                  </div>
+                  <div className="bg-orange-50 rounded-lg p-4 text-center">
+                    <div className="text-2xl font-bold text-orange-600">{deadlineStats.due_today}</div>
+                    <div className="text-sm text-orange-700">Due Today</div>
+                  </div>
+                  <div className="bg-yellow-50 rounded-lg p-4 text-center">
+                    <div className="text-2xl font-bold text-yellow-600">{deadlineStats.due_soon}</div>
+                    <div className="text-sm text-yellow-700">Due Soon</div>
+                  </div>
+                  <div className="bg-blue-50 rounded-lg p-4 text-center">
+                    <div className="text-2xl font-bold text-blue-600">{deadlineStats.safe}</div>
+                    <div className="text-sm text-blue-700">Safe</div>
+                  </div>
+                  <div className="bg-gray-50 rounded-lg p-4 text-center">
+                    <div className="text-2xl font-bold text-gray-600">{deadlineStats.no_deadline}</div>
+                    <div className="text-sm text-gray-700">No Deadline</div>
+                  </div>
+                </div>
+                
+                {deadlineStats.total_with_deadlines > 0 && (
+                  <div className="mt-4 p-4 bg-blue-50 rounded-lg">
+                    <div className="text-sm">
+                      <strong>Deadline Coverage:</strong> {deadlineStats.total_with_deadlines} out of {deadlineStats.total_with_deadlines + deadlineStats.no_deadline} tasks have deadlines
+                      ({Math.round((deadlineStats.total_with_deadlines / (deadlineStats.total_with_deadlines + deadlineStats.no_deadline)) * 100)}%)
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+            </div>
           </TabsContent>
         </Tabs>
       </div>
