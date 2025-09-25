@@ -69,6 +69,8 @@ class TaskBase(BaseModel):
     due_date: Optional[datetime] = None
     location: Optional[str] = Field(None, max_length=500)
     tags: Optional[str] = Field(None, max_length=500)  # comma-separated tags
+    recurrence: RecurrenceType = Field(default=RecurrenceType.NONE)
+    recurrence_end_date: Optional[datetime] = None
 
 class Task(TaskBase):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
