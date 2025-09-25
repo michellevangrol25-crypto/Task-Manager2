@@ -414,10 +414,26 @@ async def get_tasks(
             {"tags": {"$regex": search, "$options": "i"}}
         ]
     
-    # Execute query
-    tasks = await db.tasks.find(filter_query).skip(skip).limit(limit).sort("created_at", -1).to_list(limit)
+    # Execute query with sorting
+    if sort_by_deadline:
+        tasks = await db.tasks.find(filter_query).skip(skip).limit(limit).to_list(limit)
+        # Sort by deadline urgency
+        tasks.sort(key=lambda t: get_deadline_priority_score(t.get('due_date')))
+    else:
+        tasks = await db.tasks.find(filter_query).skip(skip).limit(limit).sort("created_at", -1).to_list(limit)
     
-    return [Task(**task) for task in tasks]
+    task_objects = [Task(**task) for task in tasks]
+    
+    # Filter by deadline status if specified
+    if deadline_status:
+        filtered_tasks = []
+        for task in task_objects:
+            task_deadline_status = calculate_deadline_status(task.due_date)
+            if task_deadline_status == deadline_status:
+                filtered_tasks.append(task)
+        return filtered_tasks
+    
+    return task_objects
 
 @api_router.get("/tasks/{task_id}", response_model=Task)
 async def get_task(task_id: str):
