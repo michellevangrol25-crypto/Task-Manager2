@@ -248,9 +248,33 @@ async def update_task(task_id: str, task_update: TaskUpdate):
     if not existing_task:
         raise HTTPException(status_code=404, detail="Task not found")
     
+    existing_task_obj = Task(**existing_task)
+    
     # Update only provided fields
     update_data = task_update.dict(exclude_unset=True)
     update_data["updated_at"] = datetime.utcnow()
+    
+    # If task is being marked as completed and it's recurring, create next instance
+    if (task_update.status == TaskStatus.COMPLETED and 
+        existing_task_obj.recurrence != RecurrenceType.NONE and
+        existing_task_obj.due_date and
+        not existing_task_obj.is_recurring_instance):
+        
+        # Create next recurring task
+        next_task = await create_next_recurring_task(existing_task_obj)
+        if next_task:
+            await db.tasks.insert_one(next_task.dict())
+    
+    # Recalculate next due date if recurrence settings changed
+    if 'recurrence' in update_data or 'due_date' in update_data:
+        current_task = Task(**existing_task)
+        new_recurrence = update_data.get('recurrence', current_task.recurrence)
+        new_due_date = update_data.get('due_date', current_task.due_date)
+        
+        if new_recurrence != RecurrenceType.NONE and new_due_date:
+            update_data['next_due_date'] = calculate_next_due_date(new_due_date, new_recurrence)
+        else:
+            update_data['next_due_date'] = None
     
     # Update in database
     result = await db.tasks.update_one(
