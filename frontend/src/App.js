@@ -303,7 +303,9 @@ function App() {
         status: "pending",
         due_date: "",
         location: "",
-        tags: ""
+        tags: "",
+        recurrence: "none",
+        recurrence_end_date: ""
       });
       
       await fetchTasks();
