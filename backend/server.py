@@ -47,6 +47,17 @@ class TaskStatus(str, Enum):
     COMPLETED = "completed"
     CANCELLED = "cancelled"
 
+class RecurrenceType(str, Enum):
+    NONE = "none"
+    DAILY = "daily"
+    EVERY_TWO_DAYS = "every_two_days"
+    WEEKLY = "weekly"
+    EVERY_TWO_WEEKS = "every_two_weeks"
+    MONTHLY = "monthly"
+    EVERY_THREE_MONTHS = "every_three_months"
+    EVERY_SIX_MONTHS = "every_six_months"
+    YEARLY = "yearly"
+
 # Define Models
 class TaskBase(BaseModel):
     title: str = Field(..., min_length=1, max_length=255)
