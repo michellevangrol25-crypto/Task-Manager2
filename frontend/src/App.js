@@ -1075,6 +1075,16 @@ function App() {
                   </Card>
                 ))
               )}
+              
+              {/* Quick Add Task Card - Always visible at the end of the list */}
+              <Card className="border-2 border-dashed border-gray-300 hover:border-blue-400 transition-colors cursor-pointer" onClick={() => setIsCreateDialogOpen(true)}>
+                <CardContent className="p-6 text-center">
+                  <div className="flex items-center justify-center gap-3 text-gray-500 hover:text-blue-600 transition-colors">
+                    <Plus className="h-5 w-5" />
+                    <span className="font-medium">Add New Task</span>
+                  </div>
+                </CardContent>
+              </Card>
             </div>
           </TabsContent>
 
