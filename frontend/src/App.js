@@ -1356,7 +1356,6 @@ function App() {
                 )}
               </CardContent>
             </Card>
-            </div>
           </TabsContent>
         </Tabs>
       </div>
