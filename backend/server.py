@@ -411,9 +411,18 @@ async def update_task(task_id: str, task_update: TaskUpdate):
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Task not found")
     
-    # Return updated task
+    # Return updated task with points information
     updated_task = await db.tasks.find_one({"id": task_id})
-    return Task(**updated_task)
+    task_result = Task(**updated_task)
+    
+    # Add points information to response if points were awarded
+    if points_result:
+        return {
+            "task": task_result,
+            "points": points_result
+        }
+    
+    return task_result
 
 @api_router.delete("/tasks/{task_id}")
 async def delete_task(task_id: str):
