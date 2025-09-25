@@ -278,14 +278,62 @@ function App() {
   // Fetch statistics
   const fetchStats = async () => {
     try {
-      const [statsResponse, categoryResponse] = await Promise.all([
+      const [statsResponse, categoryResponse, piggyBankResponse] = await Promise.all([
         axios.get(`${API}/tasks/stats/summary`),
-        axios.get(`${API}/tasks/stats/categories`)
+        axios.get(`${API}/tasks/stats/categories`),
+        axios.get(`${API}/piggybank/status`)
       ]);
       setStats(statsResponse.data);
       setCategoryStats(categoryResponse.data);
+      setPiggyBank(piggyBankResponse.data);
     } catch (error) {
       console.error("Error fetching stats:", error);
+    }
+  };
+
+  // Fetch rewards
+  const fetchRewards = async () => {
+    try {
+      const [rewardsResponse, historyResponse] = await Promise.all([
+        axios.get(`${API}/rewards`),
+        axios.get(`${API}/piggybank/history`)
+      ]);
+      setRewards(rewardsResponse.data);
+      setRewardHistory(historyResponse.data);
+    } catch (error) {
+      console.error("Error fetching rewards:", error);
+    }
+  };
+
+  // Create new reward
+  const createReward = async () => {
+    try {
+      if (!newReward.name.trim()) {
+        toast.error("Reward name is required");
+        return;
+      }
+
+      await axios.post(`${API}/rewards`, newReward);
+      toast.success("Reward added successfully!");
+      
+      setNewReward({ name: "", description: "" });
+      setIsRewardDialogOpen(false);
+      await fetchRewards();
+    } catch (error) {
+      console.error("Error creating reward:", error);
+      toast.error("Failed to create reward");
+    }
+  };
+
+  // Delete reward
+  const deleteReward = async (rewardId) => {
+    try {
+      await axios.delete(`${API}/rewards/${rewardId}`);
+      toast.success("Reward deleted successfully");
+      await fetchRewards();
+    } catch (error) {
+      console.error("Error deleting reward:", error);
+      toast.error("Failed to delete reward");
     }
   };
 
