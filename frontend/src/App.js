@@ -346,6 +346,16 @@ function App() {
     }
   };
 
+  // Fetch deadline statistics
+  const fetchDeadlineStats = async () => {
+    try {
+      const response = await axios.get(`${API}/tasks/deadlines/summary`);
+      setDeadlineStats(response.data);
+    } catch (error) {
+      console.error("Error fetching deadline stats:", error);
+    }
+  };
+
   // Create new task
   const createTask = async () => {
     try {
