@@ -979,7 +979,18 @@ function App() {
               {filteredTasks.length === 0 ? (
                 <Card>
                   <CardContent className="p-8 text-center">
-                    <p className="text-gray-500">No tasks found. Create your first task!</p>
+                    <div className="space-y-4">
+                      <div className="text-4xl mb-4">📝</div>
+                      <p className="text-gray-500 mb-4">No tasks found. Create your first task!</p>
+                      <Button 
+                        onClick={() => setIsCreateDialogOpen(true)}
+                        className="mx-auto"
+                        data-testid="empty-state-create-task-btn"
+                      >
+                        <Plus className="h-4 w-4 mr-2" />
+                        Create Your First Task
+                      </Button>
+                    </div>
                   </CardContent>
                 </Card>
               ) : (
