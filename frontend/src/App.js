@@ -274,11 +274,24 @@ function App() {
           priority: filters.priority || undefined,
           time_estimate: filters.time_estimate || undefined,
           status: filters.status || undefined,
+          deadline_status: filters.deadline_status || undefined,
+          sort_by_deadline: filters.deadline_status ? true : undefined,
           limit: 100
         }
       });
-      setTasks(response.data);
-      setFilteredTasks(response.data);
+      
+      let tasksData = response.data;
+      
+      // Client-side filtering for deadline status if needed
+      if (filters.deadline_status) {
+        tasksData = tasksData.filter(task => {
+          const taskDeadlineStatus = getDeadlineStatus(task.due_date);
+          return taskDeadlineStatus === filters.deadline_status;
+        });
+      }
+      
+      setTasks(tasksData);
+      setFilteredTasks(tasksData);
     } catch (error) {
       console.error("Error fetching tasks:", error);
       toast.error("Failed to load tasks");
