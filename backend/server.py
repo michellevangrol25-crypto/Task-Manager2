@@ -47,6 +47,13 @@ class TaskStatus(str, Enum):
     COMPLETED = "completed"
     CANCELLED = "cancelled"
 
+class DeadlineStatus(str, Enum):
+    NO_DEADLINE = "no_deadline"
+    SAFE = "safe"           # More than 2 days remaining
+    DUE_SOON = "due_soon"   # 1-2 days remaining
+    DUE_TODAY = "due_today" # Due today
+    OVERDUE = "overdue"     # Past deadline
+
 class RecurrenceType(str, Enum):
     NONE = "none"
     DAILY = "daily"
