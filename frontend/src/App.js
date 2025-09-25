@@ -230,6 +230,15 @@ function App() {
   const [rewardHistory, setRewardHistory] = useState([]);
   const [newReward, setNewReward] = useState({ name: "", description: "" });
   const [isRewardDialogOpen, setIsRewardDialogOpen] = useState(false);
+  const [deadlineStats, setDeadlineStats] = useState({
+    overdue: 0,
+    due_today: 0,
+    due_soon: 0,
+    safe: 0,
+    no_deadline: 0,
+    total_with_deadlines: 0
+  });
+  const [showDeadlineWarnings, setShowDeadlineWarnings] = useState(true);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [filters, setFilters] = useState({
