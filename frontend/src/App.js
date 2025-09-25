@@ -294,7 +294,7 @@ function App() {
                         <Label htmlFor="time_estimate">Time</Label>
                         <Select value={newTask.time_estimate} onValueChange={(value) => setNewTask({...newTask, time_estimate: value})}>
                           <SelectTrigger data-testid="time-select">
-                            <SelectValue />
+                            <SelectValue placeholder="Select time estimate" />
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="short_time">Short</SelectItem>
