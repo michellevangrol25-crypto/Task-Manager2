@@ -245,25 +245,93 @@ async def get_category_stats():
         "time_estimate": {item["_id"]: item["count"] for item in time_stats}
     }
 
-# Google Calendar configuration endpoints
-@api_router.post("/calendar/configure")
-async def configure_calendar(config: GoogleAuthConfig):
-    """Configure Google Calendar integration"""
-    # Store configuration (in production, encrypt sensitive data)
-    calendar_config = CalendarSync(
-        enabled=True,
-        client_id=config.client_id,
-        client_secret=config.client_secret
-    )
-    
-    # Save to database
-    await db.calendar_config.replace_one(
-        {},
-        calendar_config.dict(),
-        upsert=True
-    )
-    
-    return {"message": "Calendar configuration saved", "auth_url": f"https://accounts.google.com/o/oauth2/auth"}
+# Google Calendar integration
+from google.oauth2.credentials import Credentials
+from google_auth_oauthlib.flow import Flow
+from googleapiclient.discovery import build
+from googleapiclient.errors import HttpError
+
+# Google Calendar OAuth flow
+@api_router.get("/auth/google")
+async def initiate_google_auth():
+    """Initiate Google OAuth2 flow for Calendar access"""
+    # For demo purposes, return setup instructions
+    return {
+        "message": "Google Calendar Integration Setup",
+        "instructions": [
+            "1. Go to Google Cloud Console (https://console.cloud.google.com/)",
+            "2. Create a new project or select existing one",
+            "3. Enable Google Calendar API",
+            "4. Create OAuth2 credentials (Web application)",
+            "5. Add redirect URI: https://organizeplus-10.preview.emergentagent.com/api/auth/callback",
+            "6. Use the setup endpoint to configure your credentials"
+        ],
+        "setup_endpoint": "/api/calendar/setup"
+    }
+
+@api_router.post("/calendar/setup")
+async def setup_google_calendar(config: GoogleAuthConfig):
+    """Setup Google Calendar with OAuth credentials"""
+    try:
+        # Validate credentials format
+        if not config.client_id or not config.client_secret:
+            raise HTTPException(status_code=400, detail="Client ID and Client Secret are required")
+        
+        # Store configuration
+        calendar_config = CalendarSync(
+            enabled=True,
+            client_id=config.client_id,
+            client_secret=config.client_secret
+        )
+        
+        await db.calendar_config.replace_one(
+            {},
+            calendar_config.dict(),
+            upsert=True
+        )
+        
+        # Generate OAuth2 URL
+        from urllib.parse import urlencode
+        
+        oauth_params = {
+            'client_id': config.client_id,
+            'redirect_uri': config.redirect_uri,
+            'scope': 'https://www.googleapis.com/auth/calendar',
+            'response_type': 'code',
+            'access_type': 'offline',
+            'prompt': 'consent'
+        }
+        
+        auth_url = 'https://accounts.google.com/o/oauth2/auth?' + urlencode(oauth_params)
+        
+        return {
+            "message": "Calendar configuration saved successfully",
+            "auth_url": auth_url,
+            "next_step": "Visit the auth_url to complete OAuth2 flow"
+        }
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Setup failed: {str(e)}")
+
+@api_router.get("/auth/callback")
+async def google_auth_callback(code: str):
+    """Handle Google OAuth2 callback"""
+    try:
+        # Get stored config
+        config = await db.calendar_config.find_one({})
+        if not config:
+            raise HTTPException(status_code=400, detail="Calendar not configured")
+        
+        # Exchange code for tokens (simplified - in production use proper OAuth2 flow)
+        return {
+            "message": "OAuth callback received",
+            "code": code[:10] + "..." if len(code) > 10 else code,
+            "status": "Use this code to complete the integration manually",
+            "instruction": "In a real implementation, this would exchange the code for access tokens"
+        }
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Auth callback failed: {str(e)}")
 
 @api_router.get("/calendar/status")
 async def get_calendar_status():
@@ -271,13 +339,54 @@ async def get_calendar_status():
     config = await db.calendar_config.find_one({})
     
     if not config:
-        return {"enabled": False, "configured": False}
+        return {
+            "enabled": False,
+            "configured": False,
+            "authenticated": False,
+            "message": "Calendar integration not set up"
+        }
     
     return {
         "enabled": config.get("enabled", False),
         "configured": bool(config.get("client_id") and config.get("client_secret")),
-        "authenticated": bool(config.get("access_token"))
+        "authenticated": bool(config.get("access_token")),
+        "client_id_preview": config.get("client_id", "")[:20] + "..." if config.get("client_id") else None
     }
+
+@api_router.post("/calendar/sync")
+async def sync_with_calendar():
+    """Manually trigger calendar synchronization"""
+    try:
+        config = await db.calendar_config.find_one({})
+        if not config or not config.get("enabled"):
+            raise HTTPException(status_code=400, detail="Calendar integration not configured")
+        
+        # Get tasks with due dates for calendar sync
+        tasks_with_dates = await db.tasks.find({"due_date": {"$ne": None}}).to_list(100)
+        
+        # In a real implementation, this would sync with Google Calendar
+        # For now, return simulation results
+        return {
+            "message": "Calendar sync simulation completed",
+            "tasks_processed": len(tasks_with_dates),
+            "simulated_actions": [
+                f"Would create calendar event for task: {task['title']}" 
+                for task in tasks_with_dates[:3]  # Show first 3 as examples
+            ],
+            "note": "This is a demo. Real implementation requires valid OAuth2 tokens and Google Calendar API integration."
+        }
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Sync failed: {str(e)}")
+
+@api_router.delete("/calendar/disconnect")
+async def disconnect_calendar():
+    """Disconnect Google Calendar integration"""
+    try:
+        await db.calendar_config.delete_many({})
+        return {"message": "Calendar integration disconnected successfully"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Disconnect failed: {str(e)}")
 
 # Health check
 @api_router.get("/health")
