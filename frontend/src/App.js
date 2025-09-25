@@ -380,8 +380,44 @@ function App() {
   // Update task status
   const updateTaskStatus = async (taskId, newStatus) => {
     try {
+      const task = tasks.find(t => t.id === taskId);
+      const oldStatus = task?.status;
+      
       await axios.put(`${API}/tasks/${taskId}`, { status: newStatus });
-      toast.success("Task updated successfully");
+      
+      // If task was completed, check for points and rewards
+      if (newStatus === "completed" && oldStatus !== "completed" && task) {
+        // Refresh piggy bank status to get updated points
+        const piggyBankResponse = await axios.get(`${API}/piggybank/status`);
+        const newBankStatus = piggyBankResponse.data;
+        
+        // Calculate points earned
+        const pointsEarned = task.difficulty === "easy" ? 1 : task.difficulty === "middle" ? 2 : 3;
+        
+        // Check if reward was earned (milestone reached)
+        if (newBankStatus.total_rewards_earned > piggyBank.total_rewards_earned) {
+          // Fetch latest reward history to get the newest reward
+          const historyResponse = await axios.get(`${API}/piggybank/history`);
+          const latestReward = historyResponse.data[0];
+          
+          toast.success(
+            <div>
+              <div className="font-bold">🎉 Milestone Reached!</div>
+              <div>+{pointsEarned} points earned!</div>
+              <div>🎁 Reward: {latestReward?.reward_name || "Special Prize"}</div>
+              {latestReward?.reward_description && <div className="text-sm text-gray-600">{latestReward.reward_description}</div>}
+            </div>,
+            { duration: 5000 }
+          );
+        } else {
+          toast.success(`Task completed! +${pointsEarned} points earned 🎯`);
+        }
+        
+        setPiggyBank(newBankStatus);
+      } else {
+        toast.success("Task updated successfully");
+      }
+      
       await fetchTasks();
       await fetchStats();
     } catch (error) {
