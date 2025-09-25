@@ -245,7 +245,8 @@ function App() {
     difficulty: "",
     priority: "",
     time_estimate: "",
-    status: ""
+    status: "",
+    deadline_status: ""
   });
   
   // Form state for creating new tasks
