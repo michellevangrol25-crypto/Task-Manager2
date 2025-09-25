@@ -218,6 +218,18 @@ function App() {
     priority: {},
     time_estimate: {}
   });
+  const [piggyBank, setPiggyBank] = useState({
+    total_points: 0,
+    current_milestone_points: 0,
+    points_per_milestone: 15,
+    progress_percentage: 0,
+    total_rewards_earned: 0,
+    points_to_next_reward: 15
+  });
+  const [rewards, setRewards] = useState([]);
+  const [rewardHistory, setRewardHistory] = useState([]);
+  const [newReward, setNewReward] = useState({ name: "", description: "" });
+  const [isRewardDialogOpen, setIsRewardDialogOpen] = useState(false);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [filters, setFilters] = useState({
