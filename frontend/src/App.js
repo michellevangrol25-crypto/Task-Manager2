@@ -500,6 +500,39 @@ function App() {
                     </div>
 
                     <div>
+                      <Label htmlFor="recurrence">Recurrence</Label>
+                      <Select value={newTask.recurrence} onValueChange={(value) => setNewTask({...newTask, recurrence: value})}>
+                        <SelectTrigger data-testid="recurrence-select">
+                          <SelectValue placeholder="Select recurrence" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">No recurrence</SelectItem>
+                          <SelectItem value="daily">Every day</SelectItem>
+                          <SelectItem value="every_two_days">Every 2 days</SelectItem>
+                          <SelectItem value="weekly">Every week</SelectItem>
+                          <SelectItem value="every_two_weeks">Every 2 weeks</SelectItem>
+                          <SelectItem value="monthly">Every month</SelectItem>
+                          <SelectItem value="every_three_months">Every 3 months</SelectItem>
+                          <SelectItem value="every_six_months">Every 6 months</SelectItem>
+                          <SelectItem value="yearly">Every year</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    {newTask.recurrence !== "none" && (
+                      <div>
+                        <Label htmlFor="recurrence_end_date">Recurrence End Date (Optional)</Label>
+                        <Input
+                          data-testid="recurrence-end-date-input"
+                          id="recurrence_end_date"
+                          type="datetime-local"
+                          value={newTask.recurrence_end_date}
+                          onChange={(e) => setNewTask({...newTask, recurrence_end_date: e.target.value})}
+                        />
+                      </div>
+                    )}
+
+                    <div>
                       <Label htmlFor="tags">Tags (comma-separated)</Label>
                       <Input
                         data-testid="tags-input"
