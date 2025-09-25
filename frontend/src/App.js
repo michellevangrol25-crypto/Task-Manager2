@@ -805,7 +805,7 @@ function App() {
           </TabsContent>
 
           <TabsContent value="analytics" className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
               {/* Difficulty Breakdown */}
               <Card>
                 <CardHeader>
@@ -813,7 +813,7 @@ function App() {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-2">
-                    {Object.entries(categoryStats.difficulty).map(([difficulty, count]) => (
+                    {Object.entries(categoryStats.difficulty || {}).map(([difficulty, count]) => (
                       <div key={difficulty} className="flex justify-between items-center">
                         <span className="capitalize">{difficulty}</span>
                         <Badge className={getDifficultyColor(difficulty)}>{count}</Badge>
@@ -830,7 +830,7 @@ function App() {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-2">
-                    {Object.entries(categoryStats.priority).map(([priority, count]) => (
+                    {Object.entries(categoryStats.priority || {}).map(([priority, count]) => (
                       <div key={priority} className="flex justify-between items-center">
                         <span>Priority {priority}</span>
                         <Badge className={getPriorityColor(priority)}>{count}</Badge>
@@ -847,10 +847,27 @@ function App() {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-2">
-                    {Object.entries(categoryStats.time_estimate).map(([timeEstimate, count]) => (
+                    {Object.entries(categoryStats.time_estimate || {}).map(([timeEstimate, count]) => (
                       <div key={timeEstimate} className="flex justify-between items-center">
                         <span className="capitalize">{timeEstimate.replace('_', ' ')}</span>
                         <Badge className={getTimeColor(timeEstimate)}>{count}</Badge>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Recurrence Breakdown */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Recurrence Breakdown</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    {Object.entries(categoryStats.recurrence || {}).map(([recurrence, count]) => (
+                      <div key={recurrence} className="flex justify-between items-center">
+                        <span className="text-sm">{getRecurrenceLabel(recurrence)}</span>
+                        <Badge className={getRecurrenceColor(recurrence)}>{count}</Badge>
                       </div>
                     ))}
                   </div>
