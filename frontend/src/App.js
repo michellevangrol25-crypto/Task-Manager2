@@ -17,6 +17,193 @@ import { Toaster } from "./components/ui/sonner";
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
+// Calendar Setup Dialog Component
+function CalendarSetupDialog() {
+  const [isOpen, setIsOpen] = useState(false);
+  const [calendarStatus, setCalendarStatus] = useState({ enabled: false, configured: false, authenticated: false });
+  const [setupData, setSetupData] = useState({ client_id: "", client_secret: "" });
+  const [isLoading, setIsLoading] = useState(false);
+
+  // Check calendar status
+  const checkCalendarStatus = async () => {
+    try {
+      const response = await axios.get(`${API}/calendar/status`);
+      setCalendarStatus(response.data);
+    } catch (error) {
+      console.error("Error checking calendar status:", error);
+    }
+  };
+
+  // Setup Google Calendar integration
+  const setupCalendar = async () => {
+    if (!setupData.client_id || !setupData.client_secret) {
+      toast.error("Please provide both Client ID and Client Secret");
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const response = await axios.post(`${API}/calendar/setup`, {
+        client_id: setupData.client_id,
+        client_secret: setupData.client_secret,
+        redirect_uri: `${BACKEND_URL}/api/auth/callback`
+      });
+
+      toast.success("Calendar configuration saved! Click the auth URL to complete setup.");
+      
+      if (response.data.auth_url) {
+        window.open(response.data.auth_url, '_blank');
+      }
+      
+      await checkCalendarStatus();
+      
+    } catch (error) {
+      console.error("Calendar setup error:", error);
+      toast.error("Failed to setup calendar integration");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Disconnect calendar
+  const disconnectCalendar = async () => {
+    try {
+      await axios.delete(`${API}/calendar/disconnect`);
+      toast.success("Calendar disconnected successfully");
+      setCalendarStatus({ enabled: false, configured: false, authenticated: false });
+    } catch (error) {
+      console.error("Disconnect error:", error);
+      toast.error("Failed to disconnect calendar");
+    }
+  };
+
+  // Sync with calendar
+  const syncCalendar = async () => {
+    try {
+      const response = await axios.post(`${API}/calendar/sync`);
+      toast.success(`Calendar sync completed! Processed ${response.data.tasks_processed} tasks`);
+    } catch (error) {
+      console.error("Sync error:", error);
+      toast.error("Failed to sync with calendar");
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen) {
+      checkCalendarStatus();
+    }
+  }, [isOpen]);
+
+  const getStatusBadge = () => {
+    if (calendarStatus.authenticated) {
+      return <Badge className="bg-green-100 text-green-800">Connected</Badge>;
+    } else if (calendarStatus.configured) {
+      return <Badge className="bg-yellow-100 text-yellow-800">Configured</Badge>;
+    } else {
+      return <Badge className="bg-gray-100 text-gray-800">Not Connected</Badge>;
+    }
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <DialogTrigger asChild>
+        <Button 
+          variant="outline" 
+          size="sm"
+          className="flex items-center gap-2"
+        >
+          <Calendar className="h-4 w-4" />
+          {calendarStatus.configured ? "Calendar Settings" : "Connect Calendar"}
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Google Calendar Integration</DialogTitle>
+          <DialogDescription>
+            Set up two-way sync between your tasks and Google Calendar
+          </DialogDescription>
+        </DialogHeader>
+        
+        <div className="space-y-6">
+          <div className="flex items-center justify-between">
+            <span className="font-medium">Status:</span>
+            {getStatusBadge()}
+          </div>
+
+          {!calendarStatus.configured ? (
+            <>
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <h4 className="font-medium text-blue-900 mb-2">Setup Instructions:</h4>
+                <ol className="text-sm text-blue-800 space-y-1 list-decimal list-inside">
+                  <li>Go to <a href="https://console.cloud.google.com/" target="_blank" rel="noopener noreferrer" className="underline">Google Cloud Console</a></li>
+                  <li>Enable Google Calendar API for your project</li>
+                  <li>Create OAuth2 credentials (Web application type)</li>
+                  <li>Add this redirect URI: <code className="bg-blue-100 px-1 rounded">{BACKEND_URL}/api/auth/callback</code></li>
+                  <li>Copy your Client ID and Client Secret below</li>
+                </ol>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor="client_id">Google Client ID</Label>
+                  <Input
+                    id="client_id"
+                    placeholder="Your Google OAuth2 Client ID"
+                    value={setupData.client_id}
+                    onChange={(e) => setSetupData({...setupData, client_id: e.target.value})}
+                  />
+                </div>
+                
+                <div>
+                  <Label htmlFor="client_secret">Google Client Secret</Label>
+                  <Input
+                    id="client_secret"
+                    type="password"
+                    placeholder="Your Google OAuth2 Client Secret"
+                    value={setupData.client_secret}
+                    onChange={(e) => setSetupData({...setupData, client_secret: e.target.value})}
+                  />
+                </div>
+
+                <Button 
+                  onClick={setupCalendar} 
+                  disabled={isLoading}
+                  className="w-full"
+                >
+                  {isLoading ? "Setting up..." : "Setup Calendar Integration"}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <div className="space-y-4">
+              <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                <h4 className="font-medium text-green-900 mb-2">✓ Configuration Complete</h4>
+                <p className="text-sm text-green-800">
+                  Client ID: {calendarStatus.client_id_preview}
+                </p>
+              </div>
+
+              <div className="flex gap-2">
+                <Button onClick={syncCalendar} className="flex-1">
+                  <Calendar className="h-4 w-4 mr-2" />
+                  Sync Now
+                </Button>
+                <Button variant="outline" onClick={disconnectCalendar} className="flex-1">
+                  Disconnect
+                </Button>
+              </div>
+
+              <div className="text-sm text-gray-600">
+                <p><strong>Note:</strong> This is a demo implementation. In production, you would complete the OAuth2 flow to get access tokens for full calendar sync.</p>
+              </div>
+            </div>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function App() {
   const [tasks, setTasks] = useState([]);
   const [filteredTasks, setFilteredTasks] = useState([]);
