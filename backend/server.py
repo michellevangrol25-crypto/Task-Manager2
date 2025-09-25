@@ -677,6 +677,89 @@ async def disconnect_calendar():
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Disconnect failed: {str(e)}")
 
+# Piggy Bank API endpoints
+@api_router.get("/piggybank/status")
+async def get_piggy_bank_status():
+    """Get current piggy bank status"""
+    bank = await get_or_create_piggy_bank()
+    progress_percentage = (bank.current_milestone_points / bank.points_per_milestone) * 100
+    
+    return {
+        "total_points": bank.total_points,
+        "current_milestone_points": bank.current_milestone_points,
+        "points_per_milestone": bank.points_per_milestone,
+        "progress_percentage": progress_percentage,
+        "total_rewards_earned": bank.total_rewards_earned,
+        "points_to_next_reward": bank.points_per_milestone - bank.current_milestone_points,
+        "last_updated": bank.last_updated
+    }
+
+@api_router.get("/piggybank/history")
+async def get_reward_history():
+    """Get reward history"""
+    history = await db.reward_history.find().sort("earned_at", -1).to_list(50)
+    return [RewardHistory(**item) for item in history]
+
+# Rewards management endpoints
+@api_router.get("/rewards", response_model=List[Reward])
+async def get_rewards():
+    """Get all available rewards"""
+    rewards = await db.rewards.find().sort("created_at", -1).to_list(100)
+    return [Reward(**reward) for reward in rewards]
+
+@api_router.post("/rewards", response_model=Reward)
+async def create_reward(reward_data: RewardCreate):
+    """Create a new reward"""
+    reward = Reward(**reward_data.dict())
+    
+    result = await db.rewards.insert_one(reward.dict())
+    if not result.inserted_id:
+        raise HTTPException(status_code=500, detail="Failed to create reward")
+    
+    return reward
+
+@api_router.delete("/rewards/{reward_id}")
+async def delete_reward(reward_id: str):
+    """Delete a reward"""
+    result = await db.rewards.delete_one({"id": reward_id})
+    
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Reward not found")
+    
+    return {"message": "Reward deleted successfully"}
+
+@api_router.get("/piggybank/simulate-completion")
+async def simulate_task_completion(difficulty: str = "middle"):
+    """Simulate task completion for testing (temporary endpoint)"""
+    try:
+        difficulty_enum = DifficultyLevel(difficulty)
+        result = await award_points_for_task(difficulty_enum)
+        return result
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid difficulty level")
+
+# Enhanced stats endpoint to include points
+@api_router.get("/stats/complete")
+async def get_complete_stats():
+    """Get comprehensive statistics including piggy bank"""
+    # Get task stats
+    task_stats = await get_task_stats()
+    category_stats = await get_category_stats()
+    
+    # Get piggy bank status
+    bank_status = await get_piggy_bank_status()
+    
+    # Get recent rewards
+    recent_rewards = await db.reward_history.find().sort("earned_at", -1).limit(5).to_list(5)
+    
+    return {
+        "tasks": task_stats,
+        "categories": category_stats,
+        "piggy_bank": bank_status,
+        "recent_rewards": [RewardHistory(**item) for item in recent_rewards],
+        "total_rewards_available": await db.rewards.count_documents({})
+    }
+
 # Health check
 @api_router.get("/health")
 async def health_check():
