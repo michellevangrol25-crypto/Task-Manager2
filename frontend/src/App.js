@@ -215,15 +215,7 @@ function App() {
               <p className="text-gray-600">Manage your ideas and tasks with smart categorization</p>
             </div>
             <div className="flex items-center gap-4">
-              <Button 
-                variant="outline" 
-                size="sm"
-                className="flex items-center gap-2"
-                onClick={() => {/* TODO: Google Calendar setup */}}
-              >
-                <Calendar className="h-4 w-4" />
-                Connect Calendar
-              </Button>
+              <CalendarSetupDialog />
               <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
                 <DialogTrigger asChild>
                   <Button className="flex items-center gap-2">
