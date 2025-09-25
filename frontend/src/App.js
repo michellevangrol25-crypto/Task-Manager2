@@ -436,12 +436,12 @@ function App() {
                       </SelectContent>
                     </Select>
 
-                    <Select value={filters.priority} onValueChange={(value) => setFilters({...filters, priority: value})}>
+                    <Select value={filters.priority || ""} onValueChange={(value) => setFilters({...filters, priority: value === "all" ? "" : value})}>
                       <SelectTrigger>
                         <SelectValue placeholder="All Priorities" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">All Priorities</SelectItem>
+                        <SelectItem value="all">All Priorities</SelectItem>
                         <SelectItem value="A">A (High)</SelectItem>
                         <SelectItem value="B">B (Medium)</SelectItem>
                         <SelectItem value="C">C (Low)</SelectItem>
