@@ -403,6 +403,35 @@ async def create_next_recurring_task(original_task: Task) -> Optional[Task]:
     next_task = Task(**next_task_data)
     return next_task
 
+# WebSocket endpoint for real-time updates
+@app.websocket("/ws")
+async def websocket_endpoint(websocket: WebSocket):
+    await manager.connect(websocket)
+    try:
+        while True:
+            # Keep connection alive and listen for client messages
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        manager.disconnect(websocket)
+    except Exception as e:
+        print(f"WebSocket error: {e}")
+        manager.disconnect(websocket)
+
+# Helper function to broadcast task updates
+async def broadcast_task_update(action: str, task: Task, additional_data: dict = None):
+    """Broadcast task updates to all connected clients"""
+    message = {
+        "type": "task_update",
+        "action": action,  # "created", "updated", "deleted", "points_awarded"
+        "task": task.dict() if task else None,
+        "timestamp": datetime.utcnow().isoformat()
+    }
+    
+    if additional_data:
+        message.update(additional_data)
+    
+    await manager.broadcast(message)
+
 # Task API endpoints
 @api_router.post("/tasks", response_model=Task)
 async def create_task(task_data: TaskCreate):
