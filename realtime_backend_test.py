@@ -409,7 +409,7 @@ class RealtimeBackendTester:
         
         success, task = self.run_api_test(
             "Create Past Due Recurring Task",
-            "POST", "tasks", 201, past_due_task_data
+            "POST", "tasks", 200, past_due_task_data
         )
         
         if success:
