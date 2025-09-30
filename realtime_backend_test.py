@@ -75,8 +75,10 @@ class RealtimeBackendTester:
         try:
             print(f"\n🔌 Testing WebSocket Connection to {self.ws_url}")
             
-            # Use asyncio.wait_for for timeout instead of timeout parameter
-            async with asyncio.wait_for(websockets.connect(self.ws_url), timeout=10) as websocket:
+            # Connect with timeout
+            websocket = await asyncio.wait_for(websockets.connect(self.ws_url), timeout=10)
+            
+            try:
                 # Send a test message
                 await websocket.send("test connection")
                 
@@ -89,6 +91,9 @@ class RealtimeBackendTester:
                 
                 self.log_test("WebSocket Connection", True, f"Connected to {self.ws_url}")
                 return True
+                
+            finally:
+                await websocket.close()
                 
         except Exception as e:
             self.log_test("WebSocket Connection", False, f"Error: {str(e)}")
