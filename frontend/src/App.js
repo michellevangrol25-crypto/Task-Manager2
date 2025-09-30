@@ -533,10 +533,23 @@ function App() {
   // Delete task
   const deleteTask = async (taskId) => {
     try {
-      await axios.delete(`${API}/tasks/${taskId}`);
-      toast.success("Task deleted successfully");
-      await fetchTasks();
-      await fetchStats();
+      const response = await axios.delete(`${API}/tasks/${taskId}`);
+      
+      // Show appropriate message based on deletion type
+      if (response.data.action === 'cancelled') {
+        toast.success("🔄 Recurring task cancelled - no future instances will be created");
+      } else if (response.data.task_type === 'recurring' && response.data.action === 'deleted') {
+        toast.success("📅 Task instance deleted - next occurrence will still be generated");
+      } else {
+        toast.success("Task deleted successfully");
+      }
+      
+      // WebSocket will handle the automatic refresh, but fallback if not connected
+      if (connectionStatus !== 'connected') {
+        await fetchTasks();
+        await fetchStats();
+      }
+      
     } catch (error) {
       console.error("Error deleting task:", error);
       toast.error("Failed to delete task");
