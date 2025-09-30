@@ -89,7 +89,7 @@ class RealtimeBackendTester:
             print(f"\n📡 Testing Real-time Task Updates via WebSocket")
             
             # Connect to WebSocket
-            async with websockets.connect(self.ws_url, timeout=10) as websocket:
+            async with asyncio.wait_for(websockets.connect(self.ws_url), timeout=10) as websocket:
                 print("🔗 WebSocket connected for real-time testing")
                 
                 # Create a task via API and listen for WebSocket broadcast
