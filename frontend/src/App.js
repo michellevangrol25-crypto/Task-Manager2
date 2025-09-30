@@ -375,6 +375,93 @@ function App() {
     }
   };
 
+  // WebSocket connection management
+  const connectWebSocket = () => {
+    if (wsConnection) {
+      wsConnection.close();
+    }
+
+    const ws = new WebSocket(WS_URL);
+    
+    ws.onopen = () => {
+      console.log('WebSocket connected for real-time updates');
+      setConnectionStatus('connected');
+      setWsConnection(ws);
+    };
+    
+    ws.onmessage = (event) => {
+      try {
+        const message = JSON.parse(event.data);
+        handleWebSocketMessage(message);
+      } catch (error) {
+        console.error('Error parsing WebSocket message:', error);
+      }
+    };
+    
+    ws.onclose = () => {
+      console.log('WebSocket disconnected');
+      setConnectionStatus('disconnected');
+      setWsConnection(null);
+      
+      // Reconnect after 5 seconds
+      setTimeout(connectWebSocket, 5000);
+    };
+    
+    ws.onerror = (error) => {
+      console.error('WebSocket error:', error);
+      setConnectionStatus('error');
+    };
+  };
+
+  // Handle incoming WebSocket messages
+  const handleWebSocketMessage = (message) => {
+    if (message.type === 'task_update') {
+      switch (message.action) {
+        case 'created':
+        case 'recurring_generated':
+          // Refresh tasks and stats when new task is created
+          fetchTasks();
+          fetchStats();
+          if (message.action === 'recurring_generated') {
+            toast.success(`🔄 Recurring task generated: ${message.task.title}`);
+          }
+          break;
+          
+        case 'updated':
+          // Refresh tasks and stats when task is updated
+          fetchTasks();
+          fetchStats();
+          
+          // Show points notification if points were awarded
+          if (message.points_awarded) {
+            const points = message.points_awarded;
+            if (points.reward_earned && points.reward) {
+              toast.success(
+                <div>
+                  <div className="font-bold">🎉 Milestone Reached!</div>
+                  <div>+{points.points_awarded} points earned!</div>
+                  <div>🎁 Reward: {points.reward.name}</div>
+                  {points.reward.description && <div className="text-sm text-gray-600">{points.reward.description}</div>}
+                </div>,
+                { duration: 5000 }
+              );
+            }
+          }
+          break;
+          
+        case 'deleted':
+        case 'cancelled':
+          // Refresh tasks and stats when task is deleted/cancelled
+          fetchTasks();
+          fetchStats();
+          if (message.action === 'cancelled') {
+            toast.info(`🔄 Recurring task cancelled: ${message.task.title}`);
+          }
+          break;
+      }
+    }
+  };
+
   // Create new task
   const createTask = async () => {
     try {
