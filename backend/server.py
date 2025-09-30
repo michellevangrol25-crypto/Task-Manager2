@@ -583,13 +583,57 @@ async def update_task(task_id: str, task_update: TaskUpdate):
 
 @api_router.delete("/tasks/{task_id}")
 async def delete_task(task_id: str):
-    """Delete a task"""
-    result = await db.tasks.delete_one({"id": task_id})
-    
-    if result.deleted_count == 0:
+    """Delete a task - handles recurring tasks intelligently"""
+    # Get the task before deletion
+    task_doc = await db.tasks.find_one({"id": task_id})
+    if not task_doc:
         raise HTTPException(status_code=404, detail="Task not found")
     
-    return {"message": "Task deleted successfully"}
+    task = Task(**task_doc)
+    
+    # Check if this is a recurring task
+    if task.recurrence != RecurrenceType.NONE and not task.is_recurring_instance:
+        # This is a main recurring task - mark it as cancelled instead of deleting
+        # This preserves the recurring pattern while stopping future instances
+        await db.tasks.update_one(
+            {"id": task_id},
+            {"$set": {"status": TaskStatus.CANCELLED, "updated_at": datetime.utcnow()}}
+        )
+        
+        # Also cancel all future instances of this recurring task
+        await db.tasks.update_many(
+            {"parent_task_id": task_id, "status": {"$in": ["pending", "in_progress"]}},
+            {"$set": {"status": TaskStatus.CANCELLED, "updated_at": datetime.utcnow()}}
+        )
+        
+        message = "Recurring task cancelled - no future instances will be created"
+        action = "cancelled"
+        
+    elif task.is_recurring_instance:
+        # This is an instance of a recurring task - delete this occurrence only
+        # The next occurrence will still be generated when the parent task creates it
+        result = await db.tasks.delete_one({"id": task_id})
+        
+        if result.deleted_count == 0:
+            raise HTTPException(status_code=404, detail="Task instance not found")
+        
+        message = "Task instance deleted - next occurrence will be generated as scheduled"
+        action = "deleted"
+        
+    else:
+        # This is a regular non-recurring task - delete normally
+        result = await db.tasks.delete_one({"id": task_id})
+        
+        if result.deleted_count == 0:
+            raise HTTPException(status_code=404, detail="Task not found")
+        
+        message = "Task deleted successfully"
+        action = "deleted"
+    
+    # Broadcast task deletion/cancellation to all connected clients
+    await broadcast_task_update(action, task)
+    
+    return {"message": message, "action": action, "task_type": "recurring" if task.recurrence != RecurrenceType.NONE else "regular"}
 
 # Stats endpoint for dashboard
 @api_router.get("/tasks/stats/summary")
