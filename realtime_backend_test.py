@@ -50,9 +50,20 @@ class RealtimeBackendTester:
                 response = requests.delete(url, headers=headers, timeout=10)
             
             success = response.status_code == expected_status
-            result_data = response.json() if response.headers.get('content-type', '').startswith('application/json') else {}
             
-            self.log_test(name, success, f"Status: {response.status_code}")
+            # Try to parse JSON response
+            try:
+                result_data = response.json()
+            except:
+                result_data = {"raw_response": response.text}
+            
+            details = f"Status: {response.status_code}"
+            if not success:
+                details += f", Expected: {expected_status}"
+                if response.text:
+                    details += f", Response: {response.text[:100]}"
+            
+            self.log_test(name, success, details)
             return success, result_data
             
         except Exception as e:
