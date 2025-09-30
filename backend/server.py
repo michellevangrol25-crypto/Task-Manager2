@@ -507,6 +507,29 @@ async def get_tasks(
     
     return task_objects
 
+# Recurring tasks endpoints (must be before generic {task_id} route)
+@api_router.get("/tasks/recurring", response_model=List[Task])
+async def get_recurring_tasks():
+    """Get all recurring tasks (parent tasks, not instances)"""
+    recurring_tasks = await db.tasks.find({
+        "recurrence": {"$ne": "none"},
+        "is_recurring_instance": {"$ne": True}
+    }).to_list(100)
+    
+    return [Task(**task) for task in recurring_tasks]
+
+@api_router.get("/tasks/recurring/{parent_id}/instances", response_model=List[Task])
+async def get_recurring_task_instances(parent_id: str):
+    """Get all instances of a recurring task"""
+    instances = await db.tasks.find({
+        "$or": [
+            {"parent_task_id": parent_id},
+            {"id": parent_id}
+        ]
+    }).sort("due_date", 1).to_list(100)
+    
+    return [Task(**task) for task in instances]
+
 @api_router.get("/tasks/{task_id}", response_model=Task)
 async def get_task(task_id: str):
     """Get a specific task"""
