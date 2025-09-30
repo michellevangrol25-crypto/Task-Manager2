@@ -1120,6 +1120,20 @@ async def health_check():
         "service": "Task & Calendar Organizer API"
     }
 
+@api_router.get("/realtime/status")
+async def get_realtime_status():
+    """Get real-time connection status"""
+    return {
+        "websocket_connections": len(manager.active_connections),
+        "realtime_enabled": True,
+        "features": [
+            "Cross-device task synchronization",
+            "Real-time task updates",
+            "Automatic recurring task generation",
+            "Live points and rewards notifications"
+        ]
+    }
+
 # Include the router in the main app
 app.include_router(api_router)
 
