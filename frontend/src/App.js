@@ -741,6 +741,20 @@ function App() {
                   </div>
                 </div>
               </div>
+              {/* Connection Status Indicator */}
+              <div className={`flex items-center gap-2 px-2 py-1 rounded-full text-xs ${
+                connectionStatus === 'connected' ? 'bg-green-100 text-green-700' :
+                connectionStatus === 'error' ? 'bg-red-100 text-red-700' :
+                'bg-yellow-100 text-yellow-700'
+              }`}>
+                <div className={`w-2 h-2 rounded-full ${
+                  connectionStatus === 'connected' ? 'bg-green-500' :
+                  connectionStatus === 'error' ? 'bg-red-500' :
+                  'bg-yellow-500'
+                }`}></div>
+                {connectionStatus === 'connected' ? 'Live' : connectionStatus === 'error' ? 'Error' : 'Connecting...'}
+              </div>
+              
               <CalendarSetupDialog />
               <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
                 <DialogTrigger asChild>
