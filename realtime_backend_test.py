@@ -429,7 +429,7 @@ class RealtimeBackendTester:
         try:
             # Connect and disconnect multiple times
             for i in range(3):
-                async with websockets.connect(self.ws_url, timeout=5) as websocket:
+                async with asyncio.wait_for(websockets.connect(self.ws_url), timeout=5) as websocket:
                     await websocket.send(f"test connection {i+1}")
                     print(f"🔗 Connection {i+1} established")
                     await asyncio.sleep(1)
