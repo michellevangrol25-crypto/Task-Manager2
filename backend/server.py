@@ -570,7 +570,16 @@ async def update_task(task_id: str, task_update: TaskUpdate):
     
     # Return updated task
     updated_task = await db.tasks.find_one({"id": task_id})
-    return Task(**updated_task)
+    updated_task_obj = Task(**updated_task)
+    
+    # Broadcast task update to all connected clients
+    broadcast_data = {}
+    if points_result:
+        broadcast_data["points_awarded"] = points_result
+    
+    await broadcast_task_update("updated", updated_task_obj, broadcast_data)
+    
+    return updated_task_obj
 
 @api_router.delete("/tasks/{task_id}")
 async def delete_task(task_id: str):
