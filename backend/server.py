@@ -721,29 +721,6 @@ async def get_category_stats():
         "recurrence": {item["_id"]: item["count"] for item in recurrence_stats}
     }
 
-# Recurring tasks endpoints
-@api_router.get("/tasks/recurring", response_model=List[Task])
-async def get_recurring_tasks():
-    """Get all recurring tasks (parent tasks, not instances)"""
-    recurring_tasks = await db.tasks.find({
-        "recurrence": {"$ne": "none"},
-        "is_recurring_instance": {"$ne": True}
-    }).to_list(100)
-    
-    return [Task(**task) for task in recurring_tasks]
-
-@api_router.get("/tasks/recurring/{parent_id}/instances", response_model=List[Task])
-async def get_recurring_task_instances(parent_id: str):
-    """Get all instances of a recurring task"""
-    instances = await db.tasks.find({
-        "$or": [
-            {"parent_task_id": parent_id},
-            {"id": parent_id}
-        ]
-    }).sort("due_date", 1).to_list(100)
-    
-    return [Task(**task) for task in instances]
-
 async def check_and_generate_recurring_tasks():
     """Background task to automatically generate recurring task instances"""
     try:
