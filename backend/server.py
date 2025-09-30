@@ -448,6 +448,9 @@ async def create_task(task_data: TaskCreate):
     if not result.inserted_id:
         raise HTTPException(status_code=500, detail="Failed to create task")
     
+    # Broadcast task creation to all connected clients
+    await broadcast_task_update("created", task)
+    
     return task
 
 @api_router.get("/tasks", response_model=List[Task])
