@@ -721,6 +721,61 @@ async def get_recurring_task_instances(parent_id: str):
     
     return [Task(**task) for task in instances]
 
+async def check_and_generate_recurring_tasks():
+    """Background task to automatically generate recurring task instances"""
+    try:
+        # Find all active recurring tasks (not cancelled, not instances)
+        recurring_tasks = await db.tasks.find({
+            "recurrence": {"$ne": "none"},
+            "is_recurring_instance": {"$ne": True},
+            "status": {"$ne": "cancelled"}
+        }).to_list(100)
+        
+        for task_doc in recurring_tasks:
+            task = Task(**task_doc)
+            
+            # Check if we need to generate the next instance
+            if task.next_due_date and task.next_due_date <= datetime.utcnow():
+                # Check if next instance already exists
+                existing_instance = await db.tasks.find_one({
+                    "parent_task_id": task.id,
+                    "due_date": task.next_due_date
+                })
+                
+                if not existing_instance:
+                    # Generate next instance
+                    next_task = await create_next_recurring_task(task)
+                    if next_task:
+                        await db.tasks.insert_one(next_task.dict())
+                        
+                        # Update the parent task with the new next_due_date
+                        new_next_due = calculate_next_due_date(next_task.due_date, task.recurrence)
+                        await db.tasks.update_one(
+                            {"id": task.id},
+                            {"$set": {"next_due_date": new_next_due, "updated_at": datetime.utcnow()}}
+                        )
+                        
+                        # Broadcast new recurring task instance
+                        await broadcast_task_update("recurring_generated", next_task)
+                        
+                        print(f"Generated recurring task instance: {next_task.title} due {next_task.due_date}")
+    
+    except Exception as e:
+        print(f"Error in recurring task generation: {e}")
+
+async def start_background_tasks():
+    """Start background task scheduler"""
+    while True:
+        await check_and_generate_recurring_tasks()
+        await asyncio.sleep(300)  # Check every 5 minutes
+
+# Add startup event to start background tasks
+@app.on_event("startup")
+async def startup_event():
+    """Start background processes on app startup"""
+    asyncio.create_task(start_background_tasks())
+    print("Started background task scheduler for recurring tasks")
+
 @api_router.post("/tasks/recurring/{task_id}/generate-next")
 async def manually_generate_next_recurring_task(task_id: str):
     """Manually generate the next instance of a recurring task"""
