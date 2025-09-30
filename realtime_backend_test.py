@@ -244,27 +244,42 @@ class RealtimeBackendTester:
         """Test recurring task specific endpoints"""
         print(f"\n📋 Testing Recurring Task Endpoints")
         
-        # Test get recurring tasks endpoint
-        success, recurring_tasks = self.run_api_test(
-            "Get Recurring Tasks",
-            "GET", "tasks/recurring", 200
+        # First, let's get all tasks to see what we have
+        success, all_tasks = self.run_api_test(
+            "Get All Tasks (for debugging)",
+            "GET", "tasks?limit=100", 200
         )
         
         if success:
-            recurring_count = len(recurring_tasks)
-            self.log_test("Recurring Tasks List", True, f"Found {recurring_count} recurring tasks")
+            recurring_tasks_found = [task for task in all_tasks if task.get('recurrence') != 'none']
+            print(f"🔍 Found {len(recurring_tasks_found)} recurring tasks in all tasks")
             
-            # Test recurring task instances endpoint if we have recurring tasks
-            if recurring_count > 0:
-                parent_id = recurring_tasks[0]['id']
-                success, instances = self.run_api_test(
-                    "Get Recurring Task Instances",
-                    "GET", f"tasks/recurring/{parent_id}/instances", 200
-                )
+            # Now test the recurring tasks endpoint
+            success, recurring_tasks = self.run_api_test(
+                "Get Recurring Tasks",
+                "GET", "tasks/recurring", 200
+            )
+            
+            if success:
+                recurring_count = len(recurring_tasks)
+                self.log_test("Recurring Tasks List", True, f"Found {recurring_count} recurring tasks")
                 
-                if success:
-                    self.log_test("Recurring Task Instances", True, f"Found {len(instances)} instances")
-                    return instances
+                # Test recurring task instances endpoint if we have recurring tasks
+                if recurring_count > 0:
+                    parent_id = recurring_tasks[0]['id']
+                    success, instances = self.run_api_test(
+                        "Get Recurring Task Instances",
+                        "GET", f"tasks/recurring/{parent_id}/instances", 200
+                    )
+                    
+                    if success:
+                        self.log_test("Recurring Task Instances", True, f"Found {len(instances)} instances")
+                        return instances
+                else:
+                    print("⚠️ No recurring tasks found to test instances endpoint")
+            else:
+                # If the endpoint fails, it might be a server issue
+                print("⚠️ Recurring tasks endpoint failed - this might be a server implementation issue")
         
         return []
 
