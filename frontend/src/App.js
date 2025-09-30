@@ -240,6 +240,8 @@ function App() {
     total_with_deadlines: 0
   });
   const [showDeadlineWarnings, setShowDeadlineWarnings] = useState(true);
+  const [wsConnection, setWsConnection] = useState(null);
+  const [connectionStatus, setConnectionStatus] = useState('disconnected');
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [filters, setFilters] = useState({
