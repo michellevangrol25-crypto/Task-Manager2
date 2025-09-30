@@ -510,41 +510,20 @@ function App() {
       
       await axios.put(`${API}/tasks/${taskId}`, { status: newStatus });
       
-      // If task was completed, check for points and rewards
-      if (newStatus === "completed" && oldStatus !== "completed" && task) {
-        // Refresh piggy bank status to get updated points
-        const piggyBankResponse = await axios.get(`${API}/piggybank/status`);
-        const newBankStatus = piggyBankResponse.data;
-        
-        // Calculate points earned
+      // Show immediate feedback, but let WebSocket handle the detailed updates
+      if (newStatus === "completed" && oldStatus !== "completed") {
         const pointsEarned = task.difficulty === "easy" ? 1 : task.difficulty === "middle" ? 2 : 3;
-        
-        // Check if reward was earned (milestone reached)
-        if (newBankStatus.total_rewards_earned > piggyBank.total_rewards_earned) {
-          // Fetch latest reward history to get the newest reward
-          const historyResponse = await axios.get(`${API}/piggybank/history`);
-          const latestReward = historyResponse.data[0];
-          
-          toast.success(
-            <div>
-              <div className="font-bold">🎉 Milestone Reached!</div>
-              <div>+{pointsEarned} points earned!</div>
-              <div>🎁 Reward: {latestReward?.reward_name || "Special Prize"}</div>
-              {latestReward?.reward_description && <div className="text-sm text-gray-600">{latestReward.reward_description}</div>}
-            </div>,
-            { duration: 5000 }
-          );
-        } else {
-          toast.success(`Task completed! +${pointsEarned} points earned 🎯`);
-        }
-        
-        setPiggyBank(newBankStatus);
+        toast.success(`Task completed! +${pointsEarned} points earned 🎯`);
       } else {
         toast.success("Task updated successfully");
       }
       
-      await fetchTasks();
-      await fetchStats();
+      // WebSocket will handle the automatic refresh, but fallback if not connected
+      if (connectionStatus !== 'connected') {
+        await fetchTasks();
+        await fetchStats();
+      }
+      
     } catch (error) {
       console.error("Error updating task:", error);
       toast.error("Failed to update task");
