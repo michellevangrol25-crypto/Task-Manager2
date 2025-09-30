@@ -28,6 +28,43 @@ app = FastAPI(title="Task & Calendar Organizer", version="1.0.0")
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# WebSocket connection manager for real-time updates
+class ConnectionManager:
+    def __init__(self):
+        self.active_connections: Set[WebSocket] = set()
+
+    async def connect(self, websocket: WebSocket):
+        await websocket.accept()
+        self.active_connections.add(websocket)
+        print(f"WebSocket connected. Total connections: {len(self.active_connections)}")
+
+    def disconnect(self, websocket: WebSocket):
+        self.active_connections.discard(websocket)
+        print(f"WebSocket disconnected. Total connections: {len(self.active_connections)}")
+
+    async def broadcast(self, message: dict):
+        if not self.active_connections:
+            return
+        
+        message_str = json.dumps(message)
+        disconnected = set()
+        
+        for connection in self.active_connections:
+            try:
+                if connection.client_state == WebSocketState.CONNECTED:
+                    await connection.send_text(message_str)
+                else:
+                    disconnected.add(connection)
+            except Exception as e:
+                print(f"Error sending WebSocket message: {e}")
+                disconnected.add(connection)
+        
+        # Remove disconnected connections
+        for conn in disconnected:
+            self.active_connections.discard(conn)
+
+manager = ConnectionManager()
+
 # Define Enums for categories
 class DifficultyLevel(str, Enum):
     EASY = "easy"
