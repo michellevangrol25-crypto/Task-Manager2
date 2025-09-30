@@ -64,7 +64,8 @@ class RealtimeBackendTester:
         try:
             print(f"\n🔌 Testing WebSocket Connection to {self.ws_url}")
             
-            async with websockets.connect(self.ws_url, timeout=10) as websocket:
+            # Use asyncio.wait_for for timeout instead of timeout parameter
+            async with asyncio.wait_for(websockets.connect(self.ws_url), timeout=10) as websocket:
                 # Send a test message
                 await websocket.send("test connection")
                 
