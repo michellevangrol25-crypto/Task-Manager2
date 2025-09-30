@@ -574,7 +574,24 @@ function App() {
     fetchTasks();
     fetchStats();
     fetchRewards();
+    connectWebSocket();
+    
+    // Cleanup WebSocket on unmount
+    return () => {
+      if (wsConnection) {
+        wsConnection.close();
+      }
+    };
   }, []);
+
+  // Cleanup WebSocket effect
+  useEffect(() => {
+    return () => {
+      if (wsConnection) {
+        wsConnection.close();
+      }
+    };
+  }, [wsConnection]);
 
   // Get priority color
   const getPriorityColor = (priority) => {
